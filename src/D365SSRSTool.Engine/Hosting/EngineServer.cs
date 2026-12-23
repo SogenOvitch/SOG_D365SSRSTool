@@ -42,7 +42,7 @@ namespace D365SSRSTool.Engine.Hosting
             string restoreFolder = Path.Combine(Path.GetTempPath(), "D365SSRSTool", "restore", Process.GetCurrentProcess().Id.ToString());
             ReportWorkspaceFactory workspace = (file, report, folder) => new ScratchReportWorkspace(file, report, folder, (axReport, dataSets) =>
             {
-                MetaModelUtils.Init();   // the data provider classes, queries and enums are read from the metadata
+                MetaModelUtils.Init(packagesFolder);   // the data provider classes, queries and enums are read from the metadata
                 return ReportRefresher.WithRestoredDataSets(axReport, MetaModelUtils.ServiceProvider, dataSets);
             });
             var restorer = new DataSetRestorer(workspace, restoreFolder);

@@ -59,7 +59,7 @@ namespace D365SSRSTool.Engine.Metadata
             var container = AxServiceProvider.ServiceProvider as IServiceContainer;
             if (container == null)
             {
-                error = "No service container to register the configuration services in: call MetaModelUtils.Init() first.";
+                error = "No service container to register the configuration services in: call MetaModelUtils.Init first.";
                 return false;
             }
 

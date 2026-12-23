@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel viewModel, JsonSettingsStore<AppSettings> settings)
     {
         InitializeComponent();
+        Title += " " + typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
         _viewModel = viewModel;
         _settings = settings;
         DataContext = viewModel;

@@ -8,7 +8,7 @@ using D365SSRSTool.Core.ViewModels;
 namespace D365SSRSTool.Tests;
 
 /// <summary>
-/// KeepWithGroup and RepeatOnNewPage of tablix rows selected as themselves. The rows between two groups are written
+/// KeepWithGroup, RepeatOnNewPage and KeepTogether of tablix rows selected as themselves. The rows between two groups are written
 /// here as SSRS wants them (<c>N</c>one, <c>B</c>efore, <c>A</c>fter; <c>r</c>: repeats; <c>G</c>: a details group):
 /// what LocalReport takes and refuses was rendered case by case when this was written.
 /// </summary>
@@ -155,13 +155,85 @@ public sealed class DesignRowPagingTests : IDisposable
         Assert.Equal("Row 2 of T is the row of the group Details1 itself: only the header and footer rows of a group are kept with it or repeated.",
                      Edit(design, "RepeatOnNewPage", "true"));
         design.SelectLines(Tablix(design), TablixAxis.Column, 0, 0);
-        Assert.DoesNotContain(design.Properties, p => p.Name is "KeepWithGroup" or "RepeatOnNewPage");
+        Assert.DoesNotContain(design.Properties, p => p.Name is "KeepWithGroup" or "RepeatOnNewPage" or "KeepTogether");
         Assert.False(design.History.CanUndo);
 
         // Two rows of a details group: no group beside them.
         design = await OpenAsync(Rdl("N N", "<TablixMember><Group Name=\"D\" /><TablixMembers><TablixMember /><TablixMember /></TablixMembers></TablixMember>"));
         Select(design, 1);
         Assert.StartsWith("Row 1 of T has no group beside it", Edit(design, "KeepWithGroup", "After"), StringComparison.Ordinal);
+    }
+
+    // A fixed row, then the row of a details group; "k" in front: the member (the textbox) is kept together.
+    private static string KeptRdl(string fixedMember, string fixedBox, string groupMember, string groupBox)
+    {
+        const string Keep = "<KeepTogether>true</KeepTogether>";
+        string rdl = Rdl("N G", $"<TablixMember>{(fixedMember == "k" ? Keep : "")}</TablixMember><TablixMember><Group Name=\"D\" />{(groupMember == "k" ? Keep : "")}</TablixMember>");
+        foreach ((string box, string kept) in new[] { ("R1", fixedBox), ("R2", groupBox) })
+        {
+            string start = $"<Textbox Name=\"{box}\"><CanGrow>true</CanGrow>";
+            Assert.Contains(start, rdl, StringComparison.Ordinal);
+            rdl = rdl.Replace(start, start + (kept == "k" ? Keep : ""), StringComparison.Ordinal);
+        }
+        return rdl;
+    }
+
+    private static string Kept(DesignViewModel design)
+    {
+        string One(XmlElement e) => e["KeepTogether", e.NamespaceURI]?.InnerText == "true" ? "k" : "-";
+        IReadOnlyList<RdlTablixMember> rows = TablixLines.Leaves(Tablix(design), TablixAxis.Row);
+        return One(rows[0].Element) + One(design.Document!.FindItem("R1")!.Element) + " " + One(rows[1].Element) + One(design.Document!.FindItem("R2")!.Element);
+    }
+
+    // What the row shows is what LocalReport did with a row too tall for the end of the page, rendered case by case.
+    [Theory]
+    [InlineData("-- --", 1, "false", "true", "k- --", "")]                       // a fixed row: its own property is enough
+    [InlineData("k- --", 1, "true", "false", "-- --", "")]
+    [InlineData("-k --", 1, "true", "false", "-- --", " R1 too: one item kept")]    // a textbox kept together keeps the row whole
+    [InlineData("kk kk", 1, "true", "false", "-- kk", " R1 too: one item kept")]
+    [InlineData("-- --", 2, "false", "true", "-- kk", " R2 too: SSRS can split")]   // the row of a group: not always enough
+    [InlineData("-- k-", 2, "false", "true", "-- kk", " R2 too: SSRS can split")]
+    [InlineData("-- kk", 2, "true", "false", "-- --", " R2 too: one item kept")]
+    public async Task A_row_is_kept_whole_by_itself_or_by_its_cells(string kept, int row, string shown, string value, string expected, string others)
+    {
+        DesignViewModel design = await OpenAsync(KeptRdl(kept[..1], kept[1..2], kept[3..4], kept[4..]));
+        Assert.Equal(kept, Kept(design));
+        string before = design.CurrentDesignText()!;
+        Select(design, row);
+        Assert.Equal(shown, Property(design, "KeepTogether").Value);
+        Assert.Null(Edit(design, "KeepTogether", value));
+        Assert.Equal(expected, Kept(design));
+        Assert.Equal(value, Property(design, "KeepTogether").Value);
+        Assert.StartsWith($"KeepTogether of row {row} of T: {value}.{others}", design.Status, StringComparison.Ordinal);
+        Assert.Equal(others.Length > 0, design.Status.Contains(" too: ", StringComparison.Ordinal));
+        design.Undo();                                                          // one step
+        Assert.Equal(before, design.CurrentDesignText());
+    }
+
+    [Fact]
+    public async Task KeepTogether_goes_where_visual_studio_writes_it_and_several_rows_are_set_together()
+    {
+        DesignViewModel design = await OpenAsync(KeptRdl("k", "-", "-", "-"));
+        Select(design, 1, 2);
+        Assert.Equal(DesignViewModel.Mixed, Property(design, "KeepTogether").Value);
+        Assert.Null(Edit(design, "KeepTogether", "true"));
+        Assert.Equal("k- kk", Kept(design));
+        Assert.Equal(["Group", "KeepTogether"], TablixLines.Leaves(Tablix(design), TablixAxis.Row)[1].Element.ChildNodes.OfType<XmlElement>().Select(e => e.LocalName));
+        Assert.Equal(["CanGrow", "KeepTogether"], design.Document!.FindItem("R2")!.Element.ChildNodes.OfType<XmlElement>().Take(2).Select(e => e.LocalName));
+
+        // Emptied: the default, a row that may be split.
+        Assert.Null(Edit(design, "KeepTogether", ""));
+        Assert.Equal("-- --", Kept(design));
+    }
+
+    [Fact]
+    public async Task The_row_of_a_group_with_nothing_to_keep_together_says_so()
+    {
+        DesignViewModel design = await OpenAsync(Rdl("N G").Replace(TestRdl.Box("R2", "x"), "<Line Name=\"R2\"><Style /></Line>", StringComparison.Ordinal));
+        Assert.Equal("Line", design.Document!.FindItem("R2")!.Kind);
+        Select(design, 2);
+        Assert.Null(Edit(design, "KeepTogether", "true"));
+        Assert.EndsWith("No cell holds a textbox or a rectangle to keep together: SSRS can still split the row of a group.", design.Status, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -128,13 +128,42 @@ public sealed partial class DesignViewModel
         yield return new PropertyRow(Visibility, "Hidden", Shared("Hidden")) { Suggestions = Booleans, Set = text => SetLineVisibility(lines, "Hidden", text) };
         yield return new PropertyRow(Visibility, "ToggleItem", Shared("ToggleItem")) { Suggestions = TextboxNames(), Set = text => SetLineVisibility(lines, "ToggleItem", text) };
 
-        // Of rows only: SSRS refuses both on a column.
+        // Of rows only: SSRS refuses the first two on a column.
         if (!rows) yield break;
         const string Pages = "Pages";
         yield return new PropertyRow(Pages, "KeepWithGroup", Common(lines.Members.Select(TablixEditor.KeepWithGroupOf)))
             { Choices = TablixEditor.KeepWithGroupValues, Set = text => SetRowPaging(lines, "KeepWithGroup", text.Length == 0 ? "None" : text) };
         yield return new PropertyRow(Pages, "RepeatOnNewPage", Common(lines.Members.Select(TablixEditor.RepeatOnNewPageOf)))
             { Choices = Booleans, Set = text => SetRowPaging(lines, "RepeatOnNewPage", text.Length == 0 ? "false" : text) };
+        yield return new PropertyRow(Pages, "KeepTogether", Common(at.Zip(lines.Members).Select(p => KeepsTogether(lines, p.First, p.Second) ? "true" : "false")))
+            { Choices = Booleans, Set = text => SetRowsKeptTogether(lines, text == "true") };
+    }
+
+    private static bool KeepsTogether(TablixLines lines, int index, RdlTablixMember row) => TablixEditor.KeepsTogether(lines.Tablix, row, index);
+
+    // KeepTogether of the rows selected, and of what fills their cells where it takes that; the status bar names them.
+    private string? SetRowsKeptTogether(TablixLines lines, bool together)
+    {
+        if (Document is not { } document) return Refuse("Open a report first.");
+        try
+        {
+            IReadOnlyList<RdlChange> changes = new TablixEditor(document, lines.Tablix).SetKeepTogether(lines.Indexes, together, out IReadOnlyList<string> items);
+            if (changes.Count == 0) return null;
+            Do(new DesignEdit($"KeepTogether of {lines.Title}", changes));
+
+            string status = $"KeepTogether of {lines.Title}: {(together ? "true" : "false")}.";
+            if (items.Count > 0)
+                status += $" {string.Join(", ", items)} too: "
+                          + (together ? "SSRS can split the row of a group when only the row has it." : "one item kept together in a cell keeps the row whole.");
+            else if (lines.Indexes.Zip(lines.Members).Any(p => KeepsTogether(lines, p.First, p.Second) != together))
+                status += " No cell holds a textbox or a rectangle to keep together: SSRS can still split the row of a group.";
+            Status = status;
+            return null;
+        }
+        catch (TablixEditException ex)
+        {
+            return Refuse(ex.Message);
+        }
     }
 
     // KeepWithGroup or RepeatOnNewPage of the rows selected, and of those that have to follow, which the status bar names.

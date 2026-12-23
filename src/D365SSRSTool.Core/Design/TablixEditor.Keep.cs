@@ -8,6 +8,7 @@ namespace D365SSRSTool.Core.Design;
 /// report is refused unless the static rows between two groups are kept <c>Before</c>, then <c>None</c>, then
 /// <c>After</c>, and all repeat or none does: an edit of some of them changes the others it has to. The rules are those
 /// of <c>Tablix.ValidateKeepWithGroup</c> (ReportViewer 15.0), each case rendered with LocalReport.
+/// <c>KeepTogether</c> of any row: whether a page break may split it.
 /// </summary>
 public sealed partial class TablixEditor
 {
@@ -99,6 +100,64 @@ public sealed partial class TablixEditor
         return [.. _changes];
     }
 
+    /// <summary>
+    /// Whether a page break never splits a body row, given its index and its leaf member. SSRS keeps a row whole when an
+    /// item filling one of its cells has <c>KeepTogether</c>, whatever the row has (Visual Studio writes it on every
+    /// textbox). The row's own counts for a fixed row; on the row of a group itself it does not always.
+    /// </summary>
+    public static bool KeepsTogether(RdlReportItem tablix, RdlTablixMember row, int index) =>
+        row.IsStatic && IsTrue(row.Element, "KeepTogether") || CellItems(tablix.AsTablix(), index).Any(i => IsTrue(i, "KeepTogether"));
+
+    /// <summary>
+    /// Keeps body <paramref name="rows"/> whole on one page when they fit, or lets a page break split them. What fills
+    /// their cells follows where the row's own property is not enough (<see cref="KeepsTogether"/>).
+    /// </summary>
+    /// <param name="items">The names of the items in the cells changed too.</param>
+    public IReadOnlyList<RdlChange> SetKeepTogether(IReadOnlyList<int> rows, bool together, out IReadOnlyList<string> items)
+    {
+        IReadOnlyList<RdlTablixMember> leaves = Leaves(TablixAxis.Row);
+        var changed = new List<XmlElement>();
+        Begin();
+        try
+        {
+            foreach (int row in rows)
+            {
+                CheckIndex(TablixAxis.Row, row, leaves.Count);
+                if (together && KeepsTogether(_item, leaves[row], row)) continue;
+                if (IsTrue(leaves[row].Element, "KeepTogether") != together)
+                    SetMember(leaves[row].Element, "KeepTogether", together ? "true" : null, []);
+                if (together && leaves[row].IsStatic) continue;
+
+                foreach (XmlElement item in CellItems(_tablix, row).Where(i => IsTrue(i, "KeepTogether") != together))
+                {
+                    if (!together) Add(RdlChange.SetProperty(item, "KeepTogether", null!));
+                    else if (item.LocalName is not ("Textbox" or "Rectangle")) continue;
+                    else if (Child(item, "KeepTogether") is not null) Add(RdlChange.SetProperty(item, "KeepTogether", "true"));
+                    // Where Visual Studio writes it: after what a textbox can do, or what a rectangle holds.
+                    else if (Elements(item).LastOrDefault(e => e.LocalName is "CanGrow" or "CanShrink" or "ReportItems") is { } before)
+                        Add(RdlChange.InsertElement(before, E("KeepTogether", "true"), after: true));
+                    else if (Elements(item).FirstOrDefault() is { } first)
+                        Add(RdlChange.InsertElement(first, E("KeepTogether", "true"), after: false));
+                    else Add(RdlChange.AddElement(item, E("KeepTogether", "true")));
+                    changed.Add(item);
+                }
+            }
+        }
+        catch
+        {
+            Rollback();
+            throw;
+        }
+        items = [.. changed.Select(i => i.GetAttribute("Name"))];
+        return [.. _changes];
+    }
+
+    // What fills the cells of a body row, a cell spanning several rows being of its first one.
+    private static IEnumerable<XmlElement> CellItems(RdlTablix? tablix, int row) =>
+        tablix is not null && row < tablix.Rows.Count
+            ? tablix.Rows[row].Where(c => c.CellContents is not null).SelectMany(c => c.CellContents!.ChildNodes.OfType<XmlElement>()).Where(e => e.HasAttribute("Name"))
+            : [];
+
     // The members to set for these rows, each once.
     private List<XmlElement> KeptMembers(IReadOnlyList<int> rows)
     {
@@ -140,7 +199,6 @@ public sealed partial class TablixEditor
 
     private void SetMember(XmlElement member, string name, string? value, List<XmlElement> changed)
     {
-
         Add(value is null || Child(member, name) is not null ? RdlChange.SetProperty(member, name, value!) : InsertInOrder(member, E(name, value)));
         changed.Add(member);
     }
@@ -165,5 +223,7 @@ public sealed partial class TablixEditor
 
     private static string Keep(XmlElement member) => RdlItems.PathText(member, "KeepWithGroup")?.Trim() is { Length: > 0 } keep ? keep : "None";
 
-    private static bool Repeats(XmlElement member) => string.Equals(RdlItems.PathText(member, "RepeatOnNewPage")?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+    private static bool Repeats(XmlElement member) => IsTrue(member, "RepeatOnNewPage");
+
+    private static bool IsTrue(XmlElement element, string name) => string.Equals(RdlItems.PathText(element, name)?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
 }

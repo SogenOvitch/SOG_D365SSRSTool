@@ -25,7 +25,7 @@ namespace D365SSRSTool.Engine.Probes
                 return 2;
             }
 
-            MetaModelUtils.Init();   // ReportRefresher starts the design-time services it needs outside Visual Studio
+            MetaModelUtils.Init(packagesFolder);   // ReportRefresher starts the design-time services it needs outside Visual Studio
             int same = 0, renamed = 0, different = 0, failed = 0;
             Console.WriteLine($"Dataset restore of {names.Count} report(s), {(emptyFirst ? "datasets emptied first" : "datasets as stored (the designer's Restore)")}");
             foreach (string name in names)

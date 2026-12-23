@@ -46,7 +46,7 @@ namespace D365SSRSTool.Engine.Reports
         public ServerRdlGenerator(string packagesFolder)
         {
             _packagesFolder = packagesFolder;
-            MetaModelUtils.Init();   // disk metadata provider on the packages folder, outside Visual Studio
+            MetaModelUtils.Init(packagesFolder);   // disk metadata provider on the packages folder, outside Visual Studio
         }
 
         /// <summary>

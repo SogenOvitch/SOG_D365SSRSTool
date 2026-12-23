@@ -52,11 +52,11 @@ panel.
 - [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
-  - [1. Get the source](#1-get-the-source)
-  - [2. Build the tool](#2-build-the-tool)
-  - [3. First start](#3-first-start)
-  - [4. Optional: the SOG_SSRS model](#4-optional-the-sog_ssrs-model)
+  - [1. Download the tool](#1-download-the-tool)
+  - [2. First start](#2-first-start)
+  - [3. Optional: the SOG_SSRS model](#3-optional-the-sog_ssrs-model)
   - [Update or uninstall](#update-or-uninstall)
+  - [Build from the source](#build-from-the-source)
 - [Using the tool](#using-the-tool)
   - [Find a report](#find-a-report)
   - [Edit the design](#edit-the-design)
@@ -106,37 +106,25 @@ The published tool brings its own .NET runtime: nothing else to install to run i
 
 ## Installation
 
-Everything below is typed in PowerShell, on the devbox.
+On the devbox. There is no installer, and nothing is written to the registry.
 
-### 1. Get the source
+### 1. Download the tool
 
-```powershell
-git clone https://github.com/SogenOvitch/SOG_D365SSRSTool.git
-cd SOG_D365SSRSTool
-```
+1. Download `D365SSRSTool-<version>.zip` from the
+   [latest release](https://github.com/SogenOvitch/SOG_D365SSRSTool/releases/latest). To build it yourself instead, see
+   [Build from the source](#build-from-the-source).
+2. Before extracting, right-click the zip, *Properties*, tick **Unblock**, *OK*. Otherwise Windows treats each file as
+   coming from the internet, and may refuse to run the script of step 3.
+3. Extract it where you like, for example in `C:\Tools`. You get one folder, which is the whole tool:
 
-### 2. Build the tool
-
-```powershell
-.\publish.ps1
-```
-
-This creates the `publish` folder, which is the whole tool:
-
-| In `publish` | What it is |
+| In `D365SSRSTool` | What it is |
 |---|---|
 | `D365SSRSTool.exe` | The application, in one file |
 | `engine\` | The rendering engine. Keep it beside the exe |
-| `xpp\` | The optional SOG_SSRS model and its install script (step 4) |
+| `xpp\` | The optional SOG_SSRS model and its install script (step 3) |
+| `LICENSE`, `licenses\` | The licences of the tool and of the components it ships |
 
-Put the folder where you like, for example `C:\Tools\D365SSRSTool`: there is no installer, and nothing is written to the
-registry.
-
-- PowerShell refuses to run the script? Start it with
-  `powershell -ExecutionPolicy Bypass -File .\publish.ps1`.
-- *"The Finance and Operations tools for Visual Studio were not found"*: see [Troubleshooting](#troubleshooting).
-
-### 3. First start
+### 2. First start
 
 1. Start `D365SSRSTool.exe`. It is not signed: if Windows SmartScreen stops it, choose *More info*, then *Run anyway*.
 2. Check **Packages folder**, at the top left. It is detected on a devbox (`C:\AOSService\PackagesLocalDirectory` or
@@ -145,13 +133,13 @@ registry.
 4. Tick **Preview**, then choose **Random data** in the **Data** list. The first preview of a session loads the D365
    metadata and takes longer than the next ones.
 
-### 4. Optional: the SOG_SSRS model
+### 3. Optional: the SOG_SSRS model
 
 Install this only to [preview with real data](#preview-with-real-data). SOG_SSRS is a small X++ model with one class,
 `SOG_ReportDataCapture`, which saves the data a report run used into a file the tool can import. It changes no standard
 object and adds no table.
 
-As administrator, from the `publish` folder (or from the root of the repository):
+In PowerShell as administrator, from the tool's folder (or from the root of the repository):
 
 ```powershell
 .\xpp\install-SOG_SSRS.ps1 -Mode Copy
@@ -173,10 +161,26 @@ create a deployable package from Visual Studio or your build pipeline, as for an
 
 ### Update or uninstall
 
-- **Update**: `git pull`, then `.\publish.ps1` again. For the model: `.\xpp\install-SOG_SSRS.ps1 -Uninstall`, install it
-  again, then `iisreset`.
-- **Uninstall**: delete the `publish` folder and the [settings](#files-and-settings). For the model:
+The version is in the title of the window.
+
+- **Update**: close the tool, delete its folder and extract the new zip in its place. Settings and data profiles are kept
+  elsewhere. For the model: `.\xpp\install-SOG_SSRS.ps1 -Uninstall`, install it again, then `iisreset`.
+- **Uninstall**: delete the tool's folder and the [settings](#files-and-settings). For the model:
   `.\xpp\install-SOG_SSRS.ps1 -Uninstall`, then `iisreset`.
+
+### Build from the source
+
+```powershell
+git clone https://github.com/SogenOvitch/SOG_D365SSRSTool.git
+cd SOG_D365SSRSTool
+.\publish.ps1
+```
+
+This creates the tool in the `publish` folder. `.\publish.ps1 -Zip` also writes the zip of a release, in `artifacts`.
+
+- PowerShell refuses to run the script? Start it with
+  `powershell -ExecutionPolicy Bypass -File .\publish.ps1`.
+- *"The Finance and Operations tools for Visual Studio were not found"*: see [Troubleshooting](#troubleshooting).
 
 ## Using the tool
 
@@ -214,7 +218,8 @@ Right-click a cell to:
 - add a total row or column: numeric columns are summed, with the number format of the field.
 
 Groups are also in the Outline. Their properties include sorting, filters, page breaks, visibility and variables. The rows
-themselves have *Repeat on new page* and *Keep with group*: rows that have to change with them do, and the status bar says which.
+themselves have *Repeat on new page*, *Keep with group* and *Keep together* (a page break does not split the row): what has
+to change with them does, and the status bar says what.
 
 ### Expressions and labels
 
@@ -263,7 +268,7 @@ random rows.
 
 ### Preview with real data
 
-With the [SOG_SSRS model](#4-optional-the-sog_ssrs-model) installed:
+With the [SOG_SSRS model](#3-optional-the-sog_ssrs-model) installed:
 
 1. In D365, print the report to screen and **keep the viewer open**: D365 deletes the data when it closes.
 2. In another tab, open `<your environment URL>/?mi=SysClassRunner&cls=SOG_ReportDataCapture`. Running classes this way
@@ -369,7 +374,6 @@ lists them. `probe-deploy` is the only one that changes the report server.
 
 - **Cloud-hosted or local one-box environments only.** The unified developer experience, where standard metadata and your
   own code are in two folders, is not supported.
-- **The engine always uses the packages folder detected on the machine**, for the metadata of the preview, Restore and Deploy.
 - **Deploy targets the local report server.** For other environments, use a deployable package.
 - **Precision designs only.** Auto designs are not shown.
 - **No map item**: a report that has one keeps it, but the tool does not create one.
@@ -394,7 +398,8 @@ lists them. `probe-deploy` is the only one that changes the report server.
 ## Third-party components
 
 - **Microsoft ReportViewer** and **Microsoft.SqlServer.Types** come with the published engine, from their NuGet packages.
-  They are Microsoft's, under Microsoft's licence terms, not under this repository's licence.
+  They are Microsoft's, under Microsoft's licence terms (in the `licenses` folder of the tool), not under this repository's
+  licence. By using the tool you agree to those terms for them.
 - **Finance & Operations and Visual Studio libraries** are used from your own installation and never distributed.
 - [WpfKit](https://www.nuget.org/packages/WpfKit) (theme and controls), `D365KnowledgeBase.*` (reports, labels and metadata
   files) and [CommunityToolkit.Mvvm](https://www.nuget.org/packages/CommunityToolkit.Mvvm) come from NuGet.
