@@ -26,6 +26,11 @@ run used.
 
 ![The rows of a dataset edited above the rendered page](screenshots/data-profile.png)
 
+**See where a field is used.** Select a field or a parameter: everything that reads it turns green on the design. The
+list counts the uses of each one, and shows those that nothing uses.
+
+![A field selected in the report data, with the cells that use it highlighted in green](screenshots/field-usage.png)
+
 **Expressions with help beside them.** Fields, parameters and labels to insert, and the whole SSRS function reference
 with a search.
 
@@ -181,7 +186,7 @@ Choose a model or type part of a name; the list follows. A report may hold sever
 **Duplicate...** copies the design shown under a new name in the same report, to start a variant.
 
 The **Outline** tab lists the items of the design, and **Report data** its datasets, fields and parameters. Selecting a
-field highlights the items that use it.
+field or a parameter highlights in green the items that use it.
 
 ### Edit the design
 
