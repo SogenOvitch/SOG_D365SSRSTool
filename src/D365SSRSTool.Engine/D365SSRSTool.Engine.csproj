@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The F&O side of the tool: everything that needs the Finance and Operations assemblies (metadata API, report
+       generator, deployment) runs here, on .NET Framework 4.8, in its own process. Those assemblies are not copied:
+       they are loaded at run time from the F&O tools' Visual Studio extension (Hosting\FnoAssemblyResolver). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>D365SSRSTool.Engine</RootNamespace>
+    <AssemblyName>D365SSRSTool.Engine</AssemblyName>
+    <!-- Packages are referenced for their assemblies only (build\DynamicsVSTools.targets). -->
+    <UsePackageAnalyzers>false</UsePackageAnalyzers>
+  </PropertyGroup>
+
+  <!-- The F&O and Visual Studio references: the list of F&O assemblies, $(DynamicsVSTools) and its fallback. -->
+  <Import Project="..\..\build\DynamicsVSTools.props" />
+  <Import Project="..\..\build\DynamicsVSTools.targets" />
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="D365SSRSTool.Engine.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Windows.Forms" />   <!-- LocalReport's API names WinForms types -->
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.ServiceProcess" />   <!-- LocalReportServer: the report server service running? -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Visual Studio 2022's copies: only downloaded, referenced by DynamicsVSTools.props. -->
+    <PackageReference Include="Microsoft.VisualStudio.Interop" Version="$(VsSdkVersion)" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.VisualStudio.Shell.Framework" Version="$(VsSdkVersion)" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The messages with the app (serve mode). -->
+    <ProjectReference Include="..\D365SSRSTool.Contracts\D365SSRSTool.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The packages folder and the F&O tools' folder of this machine. -->
+    <PackageReference Include="D365KnowledgeBase.Devbox" Version="1.1.0" />
+    <!-- LabelResolver: the preview copy shows label text where the report server would. -->
+    <PackageReference Include="D365KnowledgeBase.Labels" Version="1.4.0" />
+    <PackageReference Include="D365KnowledgeBase.Reports" Version="1.10.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The preview: Microsoft's LocalReport, the report server's processing engine without a server. .NET Framework
+         only, hence here. Brings Microsoft.SqlServer.Types (maps and spatial data). -->
+    <PackageReference Include="Microsoft.ReportingServices.ReportViewerControl.Winforms" Version="150.1652.0" />
+    <!-- Named for two reasons: nuget.org does not have the 14.0.0 the package asks for (NU1603), and the next version up,
+         14.0.314.76, has a pre-release licence that forbids passing it on; this one may be shipped with a program. -->
+    <PackageReference Include="Microsoft.SqlServer.Types" Version="14.0.1016.290" />
+  </ItemGroup>
+
+</Project>

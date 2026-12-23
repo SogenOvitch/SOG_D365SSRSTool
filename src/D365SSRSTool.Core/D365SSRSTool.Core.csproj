@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- View models, services and logic of the app. No WPF here, so all of it is testable without a window. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>D365SSRSTool.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="D365KnowledgeBase.Devbox" Version="1.1.0" />
+    <PackageReference Include="D365KnowledgeBase.Labels" Version="1.4.0" />
+    <PackageReference Include="D365KnowledgeBase.Metadata" Version="1.9.0" />
+    <PackageReference Include="D365KnowledgeBase.Reports" Version="1.10.0" />
+    <!-- TreeSearch and ActivityTracker; WpfKit.Core has no WPF, as this project. -->
+    <PackageReference Include="WpfKit.Core" Version="1.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\D365SSRSTool.Contracts\D365SSRSTool.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

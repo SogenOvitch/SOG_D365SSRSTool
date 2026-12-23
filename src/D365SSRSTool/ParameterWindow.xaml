@@ -1,0 +1,76 @@
+<Window x:Class="D365SSRSTool.ParameterWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Parameter properties" Width="640" SizeToContent="Height" MinWidth="480" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource FgBrush}"
+        FocusManager.FocusedElement="{Binding ElementName=PromptBox}">
+    <!-- A report parameter's properties, as Visual Studio's Properties window has them; written into the AxReport file. -->
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <TextBlock x:Name="Outcome" DockPanel.Dock="Left" TextWrapping="Wrap" MaxWidth="400" VerticalAlignment="Center"
+                       Foreground="{StaticResource ErrorBrush}" />
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Padding="14,3" Margin="6,0,0,0" />
+            <Button x:Name="WriteButton" DockPanel.Dock="Right" Content="Write into the report" Padding="14,3" Click="Write_Click"
+                    IsEnabled="{Binding CanWrite}"
+                    ToolTip="Writes the properties changed into the AxReport file (its parameters only), then reads the report again." />
+        </DockPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Text="Name" Style="{StaticResource MutedText}" Margin="0,0,0,6" />
+            <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,0,6" />
+
+            <TextBlock Grid.Row="1" Text="Data type" Style="{StaticResource MutedText}" Margin="0,0,0,6" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,0,0,6">
+                <Run Text="{Binding DataType, Mode=OneWay}" /><Run x:Name="GroupRun" Foreground="{StaticResource FgMutedBrush}" />
+            </TextBlock>
+
+            <TextBlock Grid.Row="2" Text="Prompt" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
+            <DockPanel Grid.Row="2" Grid.Column="1">
+                <Button DockPanel.Dock="Right" Content="Find label..." Padding="10,2" Margin="6,0,0,0" Click="FindLabel_Click"
+                        ToolTip="Finds a label to prompt with, as Visual Studio's Find labels." />
+                <TextBox x:Name="PromptBox" Text="{Binding PromptString, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="The text the report dialog shows: a label id (@SYS7576, @File:Id) or a text. Empty: the parameter's name." />
+            </DockPanel>
+            <TextBlock x:Name="LabelText" Grid.Row="3" Grid.Column="1" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="2,3,0,6" />
+
+            <TextBlock Grid.Row="4" Text="Visibility" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="4" Grid.Column="1" Width="140" HorizontalAlignment="Left" Margin="0,0,0,8"
+                      ItemsSource="{Binding Visibilities, Mode=OneTime}" SelectedItem="{Binding UserVisibility}"
+                      ToolTip="Visible: in the report dialog. Hidden: set by code or the contract, not shown. Internal: not shown nor settable." />
+
+            <TextBlock Grid.Row="5" Text="Values" Style="{StaticResource MutedText}" />
+            <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                <CheckBox Content="Allow blank" IsChecked="{Binding AllowBlank}" Margin="0,0,16,0" ToolTip="An empty string is a value (AllowBlank)." />
+                <CheckBox Content="Nullable" IsChecked="{Binding Nullable}" Margin="0,0,16,0" ToolTip="Null is a value (Nullable)." />
+                <CheckBox Content="Multiple values" IsChecked="{Binding MultiValue}" ToolTip="The parameter takes a list of values (MultiValue)." />
+            </StackPanel>
+
+            <TextBlock Grid.Row="6" Text="Default" Style="{StaticResource MutedText}" />
+            <StackPanel Grid.Row="6" Grid.Column="1">
+                <RadioButton GroupName="Default" Content="None" IsChecked="{Binding IsNoDefault}" Margin="0,0,0,4" />
+                <DockPanel Margin="0,0,0,4">
+                    <RadioButton GroupName="Default" Content="Value or expression" IsChecked="{Binding IsValueDefault}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox Text="{Binding DefaultValue, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsValueDefault}"
+                             ToolTip="A value (true, 0, a text) or an expression starting with = (=Today, =Parameters!Other.Value)." />
+                </DockPanel>
+                <RadioButton x:Name="DataSetDefault" GroupName="Default" IsChecked="{Binding IsDataSetDefault}"
+                             ToolTip="The default read from a field of a dataset: kept as it is (changed in Visual Studio)." />
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</Window>

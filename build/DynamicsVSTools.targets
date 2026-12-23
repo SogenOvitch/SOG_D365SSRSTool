@@ -1,0 +1,36 @@
+<!-- Goes with DynamicsVSTools.props, imported after it. -->
+<Project>
+  <!-- The Finance and Operations tools for Visual Studio, when $(DynamicsVSTools) does not hold them (environment
+       variable missing or stale): look in the extensions of the Visual Studio that builds, one folder deep, and
+       resolve the references from there. Nothing found: one error that says what to do, instead of a "type not
+       found" error per use. Runs before references are resolved, in design-time builds too. -->
+  <Target Name="FindDynamicsVSTools"
+          BeforeTargets="ResolveAssemblyReferences"
+          Condition="'@(Reference->WithMetadataValue('FromDynamicsVSTools', 'true'))' != '' And !Exists('$(DynamicsVSTools)\$(DynamicsVSToolsMarker)')">
+    <ItemGroup>
+      <_DynamicsVSToolsFound Include="$(VsInstallRoot)\Common7\IDE\Extensions\*\$(DynamicsVSToolsMarker)" Condition="'$(VsInstallRoot)' != ''" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_DynamicsVSToolsFound Condition="'@(_DynamicsVSToolsFound)' != ''">%(_DynamicsVSToolsFound.RootDir)%(_DynamicsVSToolsFound.Directory)</_DynamicsVSToolsFound>
+      <_DynamicsVSToolsFound Condition="'$(_DynamicsVSToolsFound)' != ''">$(_DynamicsVSToolsFound.TrimEnd('\'))</_DynamicsVSToolsFound>
+    </PropertyGroup>
+
+    <Error Condition="'$(_DynamicsVSToolsFound)' == ''"
+           Text="The Finance and Operations tools for Visual Studio were not found. The DynamicsVSTools environment variable, set by their installer, should name the folder holding $(DynamicsVSToolsMarker) (it is &quot;$(DynamicsVSTools)&quot;), and no extension of &quot;$(VsInstallRoot)&quot; holds it either. Install the tools, or give their folder in Directory.Build.user.props, next to the solution: &lt;Project&gt;&lt;PropertyGroup&gt;&lt;DynamicsVSTools&gt;...&lt;/DynamicsVSTools&gt;&lt;/PropertyGroup&gt;&lt;/Project&gt;" />
+
+    <PropertyGroup>
+      <DynamicsVSTools>$(_DynamicsVSToolsFound)</DynamicsVSTools>
+
+      <AssemblySearchPaths>$(_DynamicsVSToolsFound);$(AssemblySearchPaths)</AssemblySearchPaths>
+    </PropertyGroup>
+    <Message Importance="high" Text="$(MSBuildProjectName): DynamicsVSTools does not name the Finance and Operations tools; using $(DynamicsVSTools)." />
+  </Target>
+
+  <!-- A project that references packages for their assemblies only sets UsePackageAnalyzers to false and gets none of their
+       analyzers (vs-threading, ServiceHub... come with the Visual Studio packages). -->
+  <Target Name="RemovePackageAnalyzers" AfterTargets="ResolveNuGetPackageAssets" BeforeTargets="CoreCompile" Condition="'$(UsePackageAnalyzers)' == 'false'">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' != ''" />
+    </ItemGroup>
+  </Target>
+</Project>

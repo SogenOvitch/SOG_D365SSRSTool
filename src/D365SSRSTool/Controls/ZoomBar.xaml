@@ -1,0 +1,15 @@
+<UserControl x:Class="D365SSRSTool.Controls.ZoomBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root">
+
+    <!-- A zoom: minus, the slider, plus (5 % steps), and the zoom as a percentage. Value is 1 for 100 %. -->
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="&#x2212;" Click="ZoomOut_Click" Padding="6,0" MinWidth="22" ToolTip="Zoom out (5 %)" />
+        <Slider Value="{Binding Value, ElementName=Root}" Minimum="{Binding Minimum, ElementName=Root}" Maximum="{Binding Maximum, ElementName=Root}"
+                Width="{Binding SliderWidth, ElementName=Root}" Margin="4,0" VerticalAlignment="Center"
+                ToolTip="{Binding SliderToolTip, ElementName=Root}" />
+        <Button Content="+" Click="ZoomIn_Click" Padding="6,0" MinWidth="22" ToolTip="Zoom in (5 %)" />
+        <TextBlock Text="{Binding Value, ElementName=Root, StringFormat={}{0:P0}}" Width="44" Margin="6,0,0,0" VerticalAlignment="Center" />
+    </StackPanel>
+</UserControl>

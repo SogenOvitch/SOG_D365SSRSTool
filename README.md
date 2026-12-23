@@ -1,0 +1,402 @@
+# D365SSRSTool
+
+A desktop designer for the **SSRS reports of Dynamics 365 Finance & Operations**: open a report, change its design,
+see the result rendered beside it in seconds, and deploy it. Without opening Visual Studio, and without printing from
+D365 to find out whether a column is wide enough.
+
+It works directly on the report files of your packages folder (`AxReport` XML). What it saves is what Visual Studio
+would open, and only what you changed is different in source control.
+
+---
+
+## Demo
+
+**Design on the left, live preview on the right.** The preview renders the design as it is being edited, here with a
+data profile: rows typed once, kept, and reused at each render.
+
+![A sales confirmation: its design beside the preview rendered with sample data](screenshots/preview-with-data.png)
+
+**No data at hand? Random data does.** Every field gets a value of its type, so any report can be previewed right away,
+barcodes and page breaks included.
+
+![A bill of lading: its design beside the preview rendered with random data](screenshots/design-and-preview.png)
+
+**The data is yours to edit.** Give the rows of a dataset in a grid, set the parameters, or import what a real report
+run used.
+
+![The rows of a dataset edited above the rendered page](screenshots/data-profile.png)
+
+**Expressions with help beside them.** Fields, parameters and labels to insert, and the whole SSRS function reference
+with a search.
+
+![The expression editor with the function reference](screenshots/expression-editor.png)
+
+**Tables edited as tables.** Select a row, a column, a range of cells or a group, and change it from the properties
+panel.
+
+![A row of a table selected, with its properties](screenshots/tablix-row.png)
+
+| Find a label | Add a group | Turn a dataset into a table |
+|---|---|---|
+| ![Label search](screenshots/find-labels.png) | ![Add a group](screenshots/add-group.png) | ![Dataset as a table](screenshots/dataset-as-table.png) |
+
+---
+
+## Table of contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+  - [1. Get the source](#1-get-the-source)
+  - [2. Build the tool](#2-build-the-tool)
+  - [3. First start](#3-first-start)
+  - [4. Optional: the SOG_SSRS model](#4-optional-the-sog_ssrs-model)
+  - [Update or uninstall](#update-or-uninstall)
+- [Using the tool](#using-the-tool)
+  - [Find a report](#find-a-report)
+  - [Edit the design](#edit-the-design)
+  - [Tables, groups and totals](#tables-groups-and-totals)
+  - [Expressions and labels](#expressions-and-labels)
+  - [Preview](#preview)
+  - [Preview with real data](#preview-with-real-data)
+  - [Datasets and parameters](#datasets-and-parameters)
+  - [Save](#save)
+  - [Deploy](#deploy)
+  - [Keyboard and mouse](#keyboard-and-mouse)
+- [Files and settings](#files-and-settings)
+- [How it works](#how-it-works)
+- [Limitations](#limitations)
+- [Troubleshooting](#troubleshooting)
+- [Third-party components](#third-party-components)
+- [License](#license)
+
+---
+
+## Features
+
+- **Report explorer**: every report of the packages folder, filtered by model and by name.
+- **Design editor**: move, size, align, copy and paste items, with snap lines and full undo/redo. Page setup, page header
+  and footer included.
+- **Everything the toolbox has except the map**: textbox, line, rectangle, image, table, matrix, list, chart, data bar,
+  sparkline, gauge, indicator and subreport.
+- **Drag and drop from the report data**: a field onto a cell, a field as a new column, a whole dataset as a table.
+- **Tables**: insert and delete rows and columns, row and column groups, totals, repeated header rows.
+- **Labels**: shown as their text in the language you pick, and searched from the expression editor.
+- **Preview**: pages rendered by Microsoft's own report engine, with random, typed or captured data. Saved as PDF on
+  request.
+- **Datasets**: Restore (rebuild the fields and parameters from the data provider class), as in Visual Studio.
+- **Careful saves**: only the design you edited is written, checked against the report schema first, and read back after.
+- **Deploy** to the report server of the machine.
+
+## Requirements
+
+| To... | You need |
+|---|---|
+| Browse and edit report designs | Windows and access to a packages folder (`PackagesLocalDirectory`) |
+| Preview, save, restore datasets, deploy | A one-box development environment (devbox) with Visual Studio 2022 or later and its Finance & Operations development tools |
+| Deploy | The *SQL Server Reporting Services* service running on that machine, and usually the tool started as administrator |
+| Build the tool | The devbox above, plus the [.NET 10 SDK](https://dotnet.microsoft.com/download) and the .NET Framework 4.8 developer pack (part of Visual Studio's *.NET desktop development* workload) |
+
+The published tool brings its own .NET runtime: nothing else to install to run it.
+
+## Installation
+
+Everything below is typed in PowerShell, on the devbox.
+
+### 1. Get the source
+
+```powershell
+git clone https://github.com/SogenOvitch/SOG_D365SSRSTool.git
+cd SOG_D365SSRSTool
+```
+
+### 2. Build the tool
+
+```powershell
+.\publish.ps1
+```
+
+This creates the `publish` folder, which is the whole tool:
+
+| In `publish` | What it is |
+|---|---|
+| `D365SSRSTool.exe` | The application, in one file |
+| `engine\` | The rendering engine. Keep it beside the exe |
+| `xpp\` | The optional SOG_SSRS model and its install script (step 4) |
+
+Put the folder where you like, for example `C:\Tools\D365SSRSTool`: there is no installer, and nothing is written to the
+registry.
+
+- PowerShell refuses to run the script? Start it with
+  `powershell -ExecutionPolicy Bypass -File .\publish.ps1`.
+- *"The Finance and Operations tools for Visual Studio were not found"*: see [Troubleshooting](#troubleshooting).
+
+### 3. First start
+
+1. Start `D365SSRSTool.exe`. It is not signed: if Windows SmartScreen stops it, choose *More info*, then *Run anyway*.
+2. Check **Packages folder**, at the top left. It is detected on a devbox (`C:\AOSService\PackagesLocalDirectory` or
+   `K:\AosService\PackagesLocalDirectory`); otherwise use **Browse...**.
+3. Type part of a report name in **Search**, and click the report.
+4. Tick **Preview**, then choose **Random data** in the **Data** list. The first preview of a session loads the D365
+   metadata and takes longer than the next ones.
+
+### 4. Optional: the SOG_SSRS model
+
+Install this only to [preview with real data](#preview-with-real-data). SOG_SSRS is a small X++ model with one class,
+`SOG_ReportDataCapture`, which saves the data a report run used into a file the tool can import. It changes no standard
+object and adds no table.
+
+As administrator, from the `publish` folder (or from the root of the repository):
+
+```powershell
+.\xpp\install-SOG_SSRS.ps1 -Mode Copy
+iisreset
+```
+
+The script copies the model into the packages folder and compiles it. `iisreset` restarts D365 on the machine, so that it
+loads the model: no database synchronization is needed.
+
+| Option | Effect |
+|---|---|
+| `-Mode Copy` | Copies the model into the packages folder |
+| `-Mode Link` | Default. Links the packages folder to this folder instead: for changing the X++ code. Do not move or delete the folder afterwards |
+| `-PackagesFolder <path>` | Another packages folder than the detected one |
+| `-Uninstall` | Removes the model |
+
+To see the model in Visual Studio: *Dynamics 365 > Model management > Refresh models*. For a test or sandbox environment,
+create a deployable package from Visual Studio or your build pipeline, as for any other model.
+
+### Update or uninstall
+
+- **Update**: `git pull`, then `.\publish.ps1` again. For the model: `.\xpp\install-SOG_SSRS.ps1 -Uninstall`, install it
+  again, then `iisreset`.
+- **Uninstall**: delete the `publish` folder and the [settings](#files-and-settings). For the model:
+  `.\xpp\install-SOG_SSRS.ps1 -Uninstall`, then `iisreset`.
+
+## Using the tool
+
+### Find a report
+
+Choose a model or type part of a name; the list follows. A report may hold several designs: pick one in **Design**.
+**Duplicate...** copies the design shown under a new name in the same report, to start a variant.
+
+The **Outline** tab lists the items of the design, and **Report data** its datasets, fields and parameters. Selecting a
+field highlights the items that use it.
+
+### Edit the design
+
+- Click an item to select it, then drag it, or drag its handles. Ctrl+click, or a rectangle drawn from an empty place,
+  selects several.
+- The **Properties** panel edits the values that are underlined. With several items selected, it shows what they share and
+  changes them all.
+- **Add** puts a new item in the selected rectangle, below the selected item, or at the top of the body. Items that show data ask
+  what they should show first.
+- Drag a field or a parameter from **Report data** onto a textbox, or onto an empty place for a new textbox. Drop a field
+  on the edge of a table cell for a new column. Drop a dataset onto the body for a new table.
+- Right-click for the rest: copy and paste, align, same size, even spacing, bring to front, page header and footer.
+- **Page** in the Outline has the paper size, margins and columns. The dashed line on the design is the page width: it
+  turns red when the body no longer fits.
+
+### Tables, groups and totals
+
+Select a cell: bars appear above and beside its table. A click on a bar selects the row or column itself, a double click
+its cells, and the corner square the table. Drag the edge of a bar to size it.
+
+Right-click a cell to:
+
+- insert or delete a row or column, inside or outside the group it belongs to;
+- add a group around or beside it, with a header and footer row, or delete one;
+- add a total row or column: numeric columns are summed, with the number format of the field.
+
+Groups are also in the Outline. Their properties include sorting, filters, page breaks, visibility and variables. The rows
+themselves have *Repeat on new page* and *Keep with group*: rows that have to change with them do, and the status bar says which.
+
+### Expressions and labels
+
+The pane under the design lists every property of the selection that accepts an expression. Pick one, choose **Edit**, and
+**Apply** (Ctrl+Enter). While editing, **Field**, **Parameter** and **Label** insert a reference, and the function reference on
+the right explains each function and inserts it with a double click.
+
+**...** beside **Label** (or F4) searches the labels by text or by id.
+
+**Label text** shows labels as their text, in the language chosen beside it; untick it to see their ids.
+
+### Preview
+
+Tick **Preview**, and choose what to render with in **Data**:
+
+- **Random data**: a value of the right type for every field, for as many **Rows** as you ask.
+- **A data profile**: your own values. Open **Datasets**, type the rows, or start from the random ones with **Keep the last
+  render's rows**. Set the report parameters under **Parameters**. Give a **Name**, then **Save**.
+
+The preview follows the design: every edit is rendered, saved or not. **Save PDF...** keeps the result, **Import...** and
+**Export...** share a profile with a colleague, and **Notes** lists what the engine reported.
+
+<details>
+<summary>Format of a profile file</summary>
+
+```json
+{
+  "Format": 1,
+  "Report": "CustAccountStatementExt",
+  "Name": "One customer",
+  "Rows": 2,
+  "Parameters": [ { "Name": "FromDate", "Value": "2026-10-01" } ],
+  "DataSets": [
+    { "Name": "CustAccountStatementExtDS",
+      "Columns": [ "CustTable_AccountNum", "CustTrans_TransDate", "CustTrans_Debit" ],
+      "Rows": [ [ "US-001", "2026-10-03", "1250.00" ] ] }
+  ]
+}
+```
+
+Columns are the field names used in expressions (`Fields!Name.Value`). Values are text: `1234.5`, `2026-12-31` or
+`2026-12-31T08:30:00`, `true`/`false`, Base64 for images. An empty cell is no value, and a dataset that is not listed gets
+random rows.
+
+</details>
+
+### Preview with real data
+
+With the [SOG_SSRS model](#4-optional-the-sog_ssrs-model) installed:
+
+1. In D365, print the report to screen and **keep the viewer open**: D365 deletes the data when it closes.
+2. In another tab, open `<your environment URL>/?mi=SysClassRunner&cls=SOG_ReportDataCapture`. Running classes this way
+   may require the *System administrator* role.
+3. Confirm the data provider proposed: the one of your last report. The browser downloads
+   `<data provider>.capture.json`.
+4. In the tool, open the same report, choose **Import...** in the preview, and pick the file. It becomes a data profile.
+
+This works for the document reports (invoices, confirmations, packing slips...), whose data D365 prepares before printing.
+For the others, fill in **Report to run** at step 3 (`Report.Design`): the class asks for the parameters and runs the data provider
+itself.
+
+> [!WARNING]
+> A captured file holds real business data. Keep it out of source control, and share it as you would the printed report.
+
+### Datasets and parameters
+
+Right-click in **Report data**:
+
+- **Restore...** rebuilds the fields and parameters of a dataset from its data provider class, query or enum, after the X++ code
+  changed. The tool lists what would be added, removed or changed, and writes nothing until you accept. It reads a lot of
+  metadata: the first one of a session can take a few minutes.
+- **Properties of...** (on a parameter) edits its prompt, visibility, default value, and whether it accepts blank, null
+  or several values.
+
+### Save
+
+**Save** (Ctrl+S) writes the design into its report file. It is refused, and nothing is changed, when:
+
+- the model does not allow customization. The standard Microsoft reports can be edited and previewed, but not saved: duplicate
+  the report into your own model first;
+- the file changed since it was opened, for example in Visual Studio;
+- the edits would make the report invalid.
+
+A report open in Visual Studio at the same time has to be reloaded there to show the changes.
+
+### Deploy
+
+**Deploy...** generates the report as the Visual Studio build does, and replaces it on the report server of the machine. It asks
+first, saves pending edits, and deploys every design of the report. D365 on the same machine prints the new version from
+then on.
+
+### Keyboard and mouse
+
+| Keys | Action |
+|---|---|
+| Ctrl+S | Save |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste items |
+| Ctrl+F | Search the outline or the report data |
+| Arrows, Shift+arrows | Move, size the selection |
+| Delete | Remove the selection |
+| Esc | Cancel a drag, or select nothing |
+| Ctrl+Enter, Esc | Apply, cancel an expression |
+| F4 in the Label box | Find a label |
+| Ctrl while dragging | Ignore the grid and the snap lines |
+| Ctrl+click, Shift+click | Add to the selection, extend it over cells, rows or columns |
+
+## Files and settings
+
+| What | Where |
+|---|---|
+| Settings (window, panes, packages folder) | `%APPDATA%\D365SSRSTool\settings.json` |
+| Data profiles | `%LOCALAPPDATA%\D365SSRSTool\profiles\<Report>\<Name>.json` |
+| Rendered pages, deleted on exit | `%TEMP%\D365SSRSTool` |
+
+For tests or automation, environment variables point elsewhere: `D365SSRSTOOL_SETTINGS` (settings file),
+`D365SSRSTOOL_PROFILES` (profiles folder), `D365SSRSTOOL_ENGINE` (engine executable). `D365SSRSTOOL_KEEP_COPIES=1` keeps
+the report definition that was rendered beside its pages.
+
+## How it works
+
+The tool is two programs. The **application** (.NET 10, WPF) reads and edits the report files itself. The **engine** (.NET Framework
+4.8) does what needs Microsoft's Finance & Operations libraries: generating the report definition, reading the metadata,
+restoring datasets and deploying. It loads those libraries from the Visual Studio extension of the machine, and none of
+them is copied into the build. The application starts the engine when needed, and they talk through JSON lines on the
+standard input and output.
+
+For a preview, the engine generates the same definition a build would, replaces the connection to D365 with the data you
+chose, and renders it with Microsoft's ReportViewer. D365 itself does not need to run.
+
+| Folder | Content |
+|---|---|
+| `src\D365SSRSTool` | The application: windows, controls, styles |
+| `src\D365SSRSTool.Core` | View models, design editing, data profiles. No user interface |
+| `src\D365SSRSTool.Contracts` | The messages between the application and the engine |
+| `src\D365SSRSTool.Engine` | The engine, also a command-line tool |
+| `tests\` | Unit tests (xUnit). Those of the application build and run on any Windows machine, those of the engine on a devbox |
+| `xpp\` | The SOG_SSRS model and its install script |
+| `build\` | Finds the Finance & Operations tools at build time |
+
+```powershell
+dotnet build D365SSRSTool.sln
+dotnet test tests\D365SSRSTool.Tests
+dotnet test tests\D365SSRSTool.Engine.Tests
+dotnet run --project src\D365SSRSTool
+```
+
+The engine has commands of its own to check many reports at once: rendering, saving, restoring, validating. `D365SSRSTool.Engine.exe help`
+lists them. `probe-deploy` is the only one that changes the report server.
+
+## Limitations
+
+- **Cloud-hosted or local one-box environments only.** The unified developer experience, where standard metadata and your
+  own code are in two folders, is not supported.
+- **The engine always uses the packages folder detected on the machine**, for the metadata of the preview, Restore and Deploy.
+- **Deploy targets the local report server.** For other environments, use a deployable package.
+- **Precision designs only.** Auto designs are not shown.
+- **No map item**: a report that has one keeps it, but the tool does not create one.
+- **A preview is not a print.** Code that runs in D365 or on its report server is replaced by stand-ins, and the fonts
+  are those of the machine. Check the final result in D365.
+- Saved files follow the format of Visual Studio, but not every kind of added item (charts, gauges, indicators...) has been
+  opened in its designer. Tell me in an issue if one is not accepted.
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| *The Finance and Operations tools for Visual Studio were not found* when building | The `DynamicsVSTools` environment variable, set by their installer, is missing or outdated. Create `Directory.Build.user.props` beside the solution: `<Project><PropertyGroup><DynamicsVSTools>folder of the extension</DynamicsVSTools></PropertyGroup></Project>`. It is the folder of `Microsoft.Dynamics.Framework.Tools.Core.17.0.dll`, under `Common7\IDE\Extensions` of Visual Studio |
+| The preview does not start | Check that `engine\` is beside `D365SSRSTool.exe`, and that Visual Studio with the Finance & Operations tools is installed |
+| The preview stops answering | **Restart engine**, in the preview's toolbar. Your edits are kept |
+| The preview does not know a change made in Visual Studio (a new field type, a label) | **Restart engine**: it reads the metadata again |
+| *model not customizable* beside Save | It is a Microsoft model: duplicate the report into your own model |
+| Deploy fails | Start the *SQL Server Reporting Services* service, and start the tool as administrator |
+| `SOG_ReportDataCapture` is not found in D365 | Run `iisreset` after installing the model |
+| *No run of ... is open* when capturing | Print the report to screen again and leave the viewer open |
+
+## Third-party components
+
+- **Microsoft ReportViewer** and **Microsoft.SqlServer.Types** come with the published engine, from their NuGet packages.
+  They are Microsoft's, under Microsoft's licence terms, not under this repository's licence.
+- **Finance & Operations and Visual Studio libraries** are used from your own installation and never distributed.
+- [WpfKit](https://www.nuget.org/packages/WpfKit) (theme and controls), `D365KnowledgeBase.*` (reports, labels and metadata
+  files) and [CommunityToolkit.Mvvm](https://www.nuget.org/packages/CommunityToolkit.Mvvm) come from NuGet.
+
+Dynamics 365, Visual Studio and SQL Server are trademarks of Microsoft. This project is not affiliated with Microsoft. The
+company and people in the screenshots are fictitious.
+
+## License
+
+[MIT](LICENSE)

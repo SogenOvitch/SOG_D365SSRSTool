@@ -1,0 +1,54 @@
+<!-- The Finance and Operations assemblies the engine compiles against, and the Visual Studio ones they need. Imported by
+     D365SSRSTool.Engine, with DynamicsVSTools.targets after it. No path in here depends on where the repository is
+     cloned, on the Visual Studio edition, or on the folder the tools were installed into. -->
+<Project>
+  <!-- Optional and not committed (.gitignore): values for this machine only, e.g.
+       <Project><PropertyGroup><DynamicsVSTools>D:\...\Extensions\abcd1234.xyz</DynamicsVSTools></PropertyGroup></Project> -->
+  <Import Project="$(MSBuildThisFileDirectory)..\Directory.Build.user.props" Condition="Exists('$(MSBuildThisFileDirectory)..\Directory.Build.user.props')" />
+
+  <PropertyGroup>
+    <!-- $(DynamicsVSTools) is the folder of the Finance and Operations tools for Visual Studio. Their installer sets the
+         DynamicsVSTools environment variable, which MSBuild reads as a property. When it is missing or wrong,
+         DynamicsVSTools.targets looks in the extensions of the Visual Studio that builds, then stops with an
+         explanation. This file is how it recognises the folder: -->
+    <DynamicsVSToolsMarker>Microsoft.Dynamics.Framework.Tools.Core.17.0.dll</DynamicsVSToolsMarker>
+    <VsSdkVersion>17.0.32112.339</VsSdkVersion>
+  </PropertyGroup>
+
+  <!-- Compile-only (Private False): they are never copied or shipped. The engine loads them at run time from the same
+       folder (Hosting\FnoAssemblyResolver). Not taken from PackagesLocalDirectory\bin: several are missing there, and the
+       others are the AOS's build, not the one Visual Studio runs. -->
+  <ItemGroup>
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Framework.Xlnt.XppCore" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Metadata" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Metadata.Core" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Metadata.Extensions" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Metadata.Storage" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.Framework.Tools.Configuration.17.0" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.Framework.Tools.Core.17.0" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.Framework.Tools.Integration" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.Framework.Tools.MetaModel.17.0" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.Framework.Tools.MetaModel.Core.17.0" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.Framework.Tools.MetaModel.ModelConverter.17.0" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.Framework.Tools.Reports.Build" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.Framework.Tools.Reports.DesignTime.17.0" />
+    <DynamicsVSToolsReference Include="Microsoft.VisualStudio.Modeling.Sdk" />
+
+    <Reference Include="@(DynamicsVSToolsReference)" HintPath="$(DynamicsVSTools)\%(Identity).dll" Private="False" FromDynamicsVSTools="true" />
+  </ItemGroup>
+
+  <!-- Visual Studio's own assemblies at their Visual Studio 2022 version (17.0), from the packages the project restores:
+       Visual Studio 2026 redirects 17.0 to 18.0, but 2022 cannot load a reference to 18.0. -->
+  <ItemGroup>
+    <Reference Include="Microsoft.VisualStudio.Interop">
+      <HintPath>$(VsInstallRoot)\Common7\IDE\PublicAssemblies\Microsoft.VisualStudio.Interop.dll</HintPath>
+      <HintPath Condition="Exists('$(PkgMicrosoft_VisualStudio_Interop)\lib\net472\Microsoft.VisualStudio.Interop.dll')">$(PkgMicrosoft_VisualStudio_Interop)\lib\net472\Microsoft.VisualStudio.Interop.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Microsoft.VisualStudio.Shell.Framework">
+      <HintPath>$(VsInstallRoot)\Common7\IDE\PublicAssemblies\Microsoft.VisualStudio.Shell.Framework.dll</HintPath>
+      <HintPath Condition="Exists('$(PkgMicrosoft_VisualStudio_Shell_Framework)\lib\net472\Microsoft.VisualStudio.Shell.Framework.dll')">$(PkgMicrosoft_VisualStudio_Shell_Framework)\lib\net472\Microsoft.VisualStudio.Shell.Framework.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

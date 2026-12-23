@@ -1,0 +1,673 @@
+<Window x:Class="D365SSRSTool.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:D365SSRSTool.Core.ViewModels;assembly=D365SSRSTool.Core"
+        xmlns:controls="clr-namespace:D365SSRSTool.Controls"
+        xmlns:kit="clr-namespace:WpfKit.Controls;assembly=WpfKit"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+        Title="D365 SSRS Tool"
+        MinWidth="800" MinHeight="500"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource FgBrush}">
+
+    <DockPanel>
+        <StatusBar DockPanel.Dock="Bottom">
+            <!-- What the app is busy with (reading labels, the engine's first preview...), with the time it has taken so far. -->
+            <StatusBarItem DataContext="{Binding Activities}" ToolTip="{Binding Details}"
+                           Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisible}}">
+                <StackPanel Orientation="Horizontal">
+                    <ProgressBar IsIndeterminate="True" Width="80" Height="8" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding Text}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Elapsed}" Margin="8,0,0,0" Foreground="{StaticResource FgMutedBrush}" />
+                </StackPanel>
+            </StatusBarItem>
+            <Separator Visibility="{Binding Activities.IsBusy, Converter={StaticResource BoolToVisible}}" />
+            <StatusBarItem>
+                <TextBlock Text="{Binding Explorer.Status}" />
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
+                <TextBlock Text="{Binding Design.Status}" />
+            </StatusBarItem>
+        </StatusBar>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="ExplorerColumn" Width="340" MinWidth="220" />
+                <ColumnDefinition Width="5" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: the explorer (packages folder, model filter, search, reports) over the design's outline and report data. -->
+            <Grid Grid.Column="0" Background="{StaticResource WindowBrush}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition x:Name="ReportListRow" Height="15*" MinHeight="60" />
+                    <RowDefinition Height="5" />
+                    <RowDefinition x:Name="DesignTreeRow" Height="85*" MinHeight="120" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="8,8,8,0" DataContext="{Binding Explorer}">
+                    <TextBlock Style="{StaticResource PaneHeader}" Text="Reports" />
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Packages folder" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Margin="4,0,0,0" Content="Browse..." Click="BrowsePackagesFolder_Click"
+                                ToolTip="Choose the PackagesLocalDirectory (the folder holding every package)." />
+                        <TextBox x:Name="PackagesFolderBox" Text="{Binding PackagesFolder, UpdateSourceTrigger=LostFocus}"
+                                 KeyDown="PackagesFolderBox_KeyDown"
+                                 ToolTip="Press Enter to list the reports of this folder." />
+                    </DockPanel>
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Model" />
+                    <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}"
+                              IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBool}}" />
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Search" />
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"
+                             ToolTip="Part of the report name, case ignored." />
+                </StackPanel>
+
+                <ListView Grid.Row="1" Margin="8,0,8,4" DataContext="{Binding Explorer}"
+                          ItemsSource="{Binding Reports}" SelectedItem="{Binding SelectedReport}"
+                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" />
+                                <TextBlock Text="{Binding Model}" Foreground="{StaticResource FgMutedBrush}" FontSize="11" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
+
+                <TabControl x:Name="LeftTabs" Grid.Row="3" Margin="8,4,8,8" DataContext="{Binding Design}">
+                    <TabItem Header="Outline">
+                        <DockPanel>
+                            <kit:SearchBar x:Name="OutlineSearchBar" DockPanel.Dock="Top" DataContext="{Binding OutlineSearch}"
+                                                Hint="Search name, type or shown text (Ctrl+F)" />
+                            <TreeView x:Name="OutlineTree" ItemsSource="{Binding Outline}" SelectedItemChanged="OutlineTree_SelectedItemChanged"
+                                      PreviewMouseLeftButtonDown="OutlineTree_PreviewMouseLeftButtonDown"
+                                      PreviewMouseRightButtonDown="OutlineTree_PreviewMouseRightButtonDown" ContextMenuOpening="OutlineTree_ContextMenuOpening">
+                                <!-- Its menu is the design's (set in the constructor). -->
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource SearchableTreeItem}">
+                                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                        <EventSetter Event="Selected" Handler="TreeItem_Selected" />
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                                <TreeView.ItemTemplate>
+                                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                        <StackPanel x:Name="Row" Orientation="Horizontal">
+                                            <TextBlock x:Name="Title" Text="{Binding Title}" />
+                                            <TextBlock Text="{Binding Kind}" Margin="8,0,0,0" Foreground="{StaticResource FgMutedBrush}" FontSize="11" />
+                                        </StackPanel>
+                                        <HierarchicalDataTemplate.Triggers>
+                                            <!-- One of several items selected: the tree selects one, the others are marked. -->
+                                            <DataTrigger Binding="{Binding IsInSelection}" Value="True">
+                                                <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectionBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsMatch}" Value="True">
+                                                <Setter TargetName="Title" Property="Background" Value="{StaticResource MatchBrush}" />
+                                            </DataTrigger>
+                                        </HierarchicalDataTemplate.Triggers>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+                        </DockPanel>
+                    </TabItem>
+
+                    <TabItem Header="Report data">
+                        <DockPanel>
+                            <kit:SearchBar x:Name="DataSearchBar" DockPanel.Dock="Top" DataContext="{Binding DataSearch}"
+                                                Hint="Search field, parameter or dataset (Ctrl+F)" />
+                            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MutedText}" Margin="4,6" TextWrapping="Wrap"
+                                       Text="Select a field or parameter: the items using it are highlighted on the design. Drag one onto the design: into a tablix cell, or as a new textbox; drag a dataset for a new table." />
+                            <TreeView x:Name="DataTree" ItemsSource="{Binding Data}" SelectedItemChanged="DataTree_SelectedItemChanged"
+                                      PreviewMouseRightButtonDown="DataTree_PreviewMouseRightButtonDown" ContextMenuOpening="DataTree_ContextMenuOpening"
+                                      PreviewMouseLeftButtonDown="DataTree_PreviewMouseLeftButtonDown" PreviewMouseMove="DataTree_PreviewMouseMove">
+                                <!-- The designer's Restore: of the dataset right-clicked (or of a field's), or of every dataset; a parameter's properties. -->
+                                <TreeView.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem x:Name="RestoreDataSetItem" Header="Restore dataset" Click="RestoreDataSet_Click" />
+                                        <MenuItem x:Name="RestoreAllItem" Header="Restore all datasets" Click="RestoreAll_Click" />
+                                        <Separator x:Name="ParameterSeparator" />
+                                        <MenuItem x:Name="ParameterItem" Header="Parameter properties" Click="ParameterProperties_Click" />
+                                    </ContextMenu>
+                                </TreeView.ContextMenu>
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource SearchableTreeItem}">
+                                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                        <EventSetter Event="Selected" Handler="TreeItem_Selected" />
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                                <TreeView.ItemTemplate>
+                                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                        <StackPanel Orientation="Horizontal" ToolTip="{Binding Detail}">
+                                            <TextBlock x:Name="Title" Text="{Binding Title}" />
+                                            <TextBlock Text="{Binding Detail}" Margin="8,0,0,0" Foreground="{StaticResource FgMutedBrush}" FontSize="11"
+                                                       MaxWidth="160" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <HierarchicalDataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsUnused}" Value="True">
+                                                <Setter TargetName="Title" Property="Foreground" Value="{StaticResource FgMutedBrush}" />
+                                                <Setter TargetName="Title" Property="FontStyle" Value="Italic" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsMatch}" Value="True">
+                                                <Setter TargetName="Title" Property="Background" Value="{StaticResource MatchBrush}" />
+                                            </DataTrigger>
+                                        </HierarchicalDataTemplate.Triggers>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+
+            <!-- Design pane: the precision design of the report selected in the explorer; its properties and expressions can be edited and saved. -->
+            <Grid Grid.Column="2" DataContext="{Binding Design}" Background="{StaticResource PanelBrush}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="5" />
+                    <RowDefinition x:Name="ExpressionRow" Height="150" MinHeight="60" />
+                </Grid.RowDefinitions>
+
+                <!-- Toolbar -->
+                <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,6">
+                    <WrapPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Report.Name}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <TextBlock Text="Design" Style="{StaticResource ToolbarLabel}" />
+                        <!-- One way: a binding back would write a refused choice (edits kept) and leave the box on it. -->
+                        <ComboBox x:Name="DesignBox" ItemsSource="{Binding Designs}" SelectedItem="{Binding SelectedDesign, Mode=OneWay}"
+                                  SelectionChanged="DesignBox_SelectionChanged" DisplayMemberPath="Name" MinWidth="120" Margin="0,0,4,0" ToolTip="The report's precision designs." />
+                        <Button Content="Duplicate..." Click="DuplicateDesign_Click" IsEnabled="{Binding CanDuplicateDesign}" Margin="0,0,8,0"
+                                ToolTipService.ShowOnDisabled="True"
+                                ToolTip="Copy this design under another name in the same report, to start a variant: the edits not saved go into the copy, the original stays as saved. Written at once; only in a model you can change." />
+                        <!-- Editing: an item added beside the selection or into the selected rectangle; the selection removed. -->
+                        <TextBlock Text="Add" Style="{StaticResource ToolbarLabel}" />
+                        <ComboBox x:Name="AddItemBox" ItemsSource="{x:Static vm:DesignViewModel.AddableKinds}" Width="96" Margin="0,0,4,0"
+                                  SelectionChanged="AddItem_SelectionChanged" IsEnabled="{Binding Document, Converter={StaticResource NotNullToBool}}"
+                                  MaxDropDownHeight="420"
+                                  ToolTip="Add an item: into the selected rectangle, in place of the selected cell's textbox, just below the selected item, or at the top of the body. Those that show data ask for it first." />
+                        <Button Content="Remove" Click="RemoveItem_Click" Margin="0,0,8,0"
+                                IsEnabled="{Binding CanRemoveSelection}"
+                                ToolTip="Remove the items, or the tablix rows or columns, selected (Delete on the design). Undo brings them back." />
+                        <!-- Editing: undo, redo, save into the AxReport file; a model that is not customizable is previewed, not saved. -->
+                        <Button Content="Undo" Click="Undo_Click" IsEnabled="{Binding History.CanUndo}" Margin="0,0,4,0"
+                                ToolTipService.ShowOnDisabled="True"
+                                ToolTip="{Binding History.UndoTitle, StringFormat='Undo: {0} (Ctrl+Z)', TargetNullValue='Nothing to undo'}" />
+                        <Button Content="Redo" Click="Redo_Click" IsEnabled="{Binding History.CanRedo}" Margin="0,0,4,0"
+                                ToolTipService.ShowOnDisabled="True"
+                                ToolTip="{Binding History.RedoTitle, StringFormat='Redo: {0} (Ctrl+Y)', TargetNullValue='Nothing to redo'}" />
+                        <Button Content="Save" Click="Save_Click" IsEnabled="{Binding HasUnsavedChanges}" Margin="0,0,6,0"
+                                ToolTipService.ShowOnDisabled="True">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="ToolTip" Value="Write this design into its AxReport file (Ctrl+S): checked against the RDL schema first, read back after." />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SaveBlocker, Converter={StaticResource NotNullToBool}}" Value="True">
+                                            <Setter Property="ToolTip" Value="{Binding SaveBlocker}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <TextBlock Text="edited" Foreground="{StaticResource WarnBrush}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                   Visibility="{Binding HasUnsavedChanges, Converter={StaticResource BoolToVisible}}"
+                                   ToolTip="The design shown has edits not saved: the preview renders them." />
+                        <TextBlock Text="model not customizable" Foreground="{StaticResource FgMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                   Visibility="{Binding SaveBlocker, Converter={StaticResource NotNullToVisible}}" ToolTip="{Binding SaveBlocker}" />
+                        <!-- Deploy: the report as saved (edits saved first) to the local report server, as Visual Studio's build. -->
+                        <Button Content="Deploy..." Click="Deploy_Click" IsEnabled="{Binding CanDeploy}" Margin="0,0,6,0"
+                                ToolTip="Deploy the report to the local report server, as Visual Studio's build does: every design, generated from the report as saved (edits are saved first). Asks before it replaces anything." />
+                        <Border Width="10" />
+                        <CheckBox IsChecked="{Binding ShowLabelText}" Content="Label text" VerticalAlignment="Center" Margin="0,0,6,0"
+                                  ToolTip="Show label-only expressions (=Labels!@SYS7149) as their text, in the language chosen." />
+                        <ComboBox ItemsSource="{Binding Languages}" SelectedValuePath="Tag" SelectedValue="{Binding LabelLanguage}"
+                                  MinWidth="150" Margin="0,0,16,0" IsEnabled="{Binding ShowLabelText}" />
+                        <CheckBox IsChecked="{Binding ShowExpressions}" Content="Expressions" VerticalAlignment="Center" Margin="0,0,16,0"
+                                  ToolTip="Show each expression's text instead of «Expr»." />
+                        <TextBlock Text="Zoom" Style="{StaticResource ToolbarLabel}" />
+                        <controls:ZoomBar Value="{Binding Zoom}" Minimum="0.25" Maximum="4" SliderWidth="110" Margin="0,0,16,0"
+                                          SliderToolTip="Ctrl+wheel on the design zooms too." />
+                        <CheckBox Content="Preview" VerticalAlignment="Center"
+                                  IsChecked="{Binding DataContext.Preview.IsVisible, RelativeSource={RelativeSource AncestorType=Window}}"
+                                  ToolTip="Show the design rendered beside it, with the data chosen in its panel: random data or a profile (the engine process starts at the first preview)." />
+                    </WrapPanel>
+                </Border>
+
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="DesignColumn" Width="*" MinWidth="200" />
+                        <ColumnDefinition x:Name="PreviewSplitterColumn" Width="0" />
+                        <ColumnDefinition x:Name="PreviewColumn" Width="0" />
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                  Background="{StaticResource WindowBrush}">
+                        <controls:DesignSurface x:Name="DesignSurfaceControl" Design="{Binding}"
+                                                ContextMenuOpening="DesignSurface_ContextMenuOpening">
+                            <!-- Editing: rows, columns and groups of the tablix around the cell right-clicked; headers set when it opens. -->
+                            <controls:DesignSurface.ContextMenu>
+                                <ContextMenu>
+                                    <!-- The row or column of the cell, or the cells of the row or column: filled when it opens. -->
+                                    <MenuItem x:Name="SelectMenu" Header="Select" />
+                                    <MenuItem x:Name="InsertRowMenu" Header="Insert row">
+                                        <MenuItem x:Name="RowAboveItem" Header="Above" Tag="Row,Before,Inside" Click="TablixMenu_Click" />
+                                        <MenuItem x:Name="RowBelowItem" Header="Below" Tag="Row,After,Inside" Click="TablixMenu_Click" />
+                                        <MenuItem x:Name="RowOutsideAboveItem" Header="Outside group - above" Tag="Row,Before,Outside" Click="TablixMenu_Click" />
+                                        <MenuItem x:Name="RowOutsideBelowItem" Header="Outside group - below" Tag="Row,After,Outside" Click="TablixMenu_Click" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="InsertColumnMenu" Header="Insert column">
+                                        <MenuItem x:Name="ColumnLeftItem" Header="Left" Tag="Column,Before,Inside" Click="TablixMenu_Click" />
+                                        <MenuItem x:Name="ColumnRightItem" Header="Right" Tag="Column,After,Inside" Click="TablixMenu_Click" />
+                                        <MenuItem x:Name="ColumnOutsideLeftItem" Header="Outside group - left" Tag="Column,Before,Outside" Click="TablixMenu_Click" />
+                                        <MenuItem x:Name="ColumnOutsideRightItem" Header="Outside group - right" Tag="Column,After,Outside" Click="TablixMenu_Click" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="DeleteRowItem" Header="Delete row" Tag="Row,Delete" Click="TablixMenu_Click" />
+                                    <MenuItem x:Name="DeleteColumnItem" Header="Delete column" Tag="Column,Delete" Click="TablixMenu_Click" />
+                                    <!-- Groups added around the cell's group or beside it (dialog), deleted alone or with their rows. -->
+                                    <Separator x:Name="GroupSeparator" />
+                                    <MenuItem x:Name="AddGroupMenu" Header="Add group">
+                                        <MenuItem Header="Row group - parent..." Tag="Row,Parent" Click="AddGroup_Click" />
+                                        <MenuItem Header="Row group - adjacent above..." Tag="Row,Before" Click="AddGroup_Click" />
+                                        <MenuItem Header="Row group - adjacent below..." Tag="Row,After" Click="AddGroup_Click" />
+                                        <Separator />
+                                        <MenuItem Header="Column group - parent..." Tag="Column,Parent" Click="AddGroup_Click" />
+                                        <MenuItem Header="Column group - adjacent left..." Tag="Column,Before" Click="AddGroup_Click" />
+                                        <MenuItem Header="Column group - adjacent right..." Tag="Column,After" Click="AddGroup_Click" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="AddTotalMenu" Header="Add total row">
+                                        <MenuItem x:Name="TotalBeforeItem" Tag="Row,Before" Click="AddTotal_Click" />
+                                        <MenuItem x:Name="TotalAfterItem" Tag="Row,After" Click="AddTotal_Click" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="AddTotalColumnMenu" Header="Add total column">
+                                        <MenuItem x:Name="TotalLeftItem" Tag="Column,Before" Click="AddTotal_Click" />
+                                        <MenuItem x:Name="TotalRightItem" Tag="Column,After" Click="AddTotal_Click" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="DeleteGroupMenu" Header="Delete group">
+                                        <MenuItem x:Name="DeleteRowGroupItem" Tag="Row,Alone" Click="DeleteGroup_Click" />
+                                        <MenuItem x:Name="DeleteRowGroupWithRowsItem" Tag="Row,With" Click="DeleteGroup_Click" />
+                                        <MenuItem x:Name="DeleteColumnGroupItem" Tag="Column,Alone" Click="DeleteGroup_Click" />
+                                        <MenuItem x:Name="DeleteColumnGroupWithColumnsItem" Tag="Column,With" Click="DeleteGroup_Click" />
+                                    </MenuItem>
+                                    <MenuItem x:Name="GroupPropertiesMenu" Header="Group properties" />
+                                    <MenuItem x:Name="RemoveItemMenu" Header="Remove item" Click="RemoveItem_Click" />
+                                    <MenuItem x:Name="ArrangeMenu" Header="Arrange" />
+                                    <!-- Copy, cut and paste: the items selected; Paste at the point right-clicked (Ctrl+V: beside the selection). -->
+                                    <Separator x:Name="ClipboardSeparator" />
+                                    <MenuItem x:Name="CopyItemMenu" Header="Copy" InputGestureText="Ctrl+C" Click="CopyItems_Click" />
+                                    <MenuItem x:Name="CutItemMenu" Header="Cut" InputGestureText="Ctrl+X" Click="CutItems_Click" />
+                                    <MenuItem x:Name="PasteItemMenu" Header="Paste here" InputGestureText="Ctrl+V" Click="PasteItems_Click" />
+                                    <Separator x:Name="BandSeparator" />
+                                    <MenuItem x:Name="PageHeaderMenu" Tag="PageHeader" Click="BandMenu_Click" />
+                                    <MenuItem x:Name="PageFooterMenu" Tag="PageFooter" Click="BandMenu_Click" />
+                                </ContextMenu>
+                            </controls:DesignSurface.ContextMenu>
+                        </controls:DesignSurface>
+                    </ScrollViewer>
+                    <TextBlock Grid.Column="0" Style="{StaticResource Placeholder}" Margin="24" Text="{Binding Message}"
+                               Visibility="{Binding Message, Converter={StaticResource NotNullToVisible}}" />
+
+                    <GridSplitter x:Name="PreviewSplitter" Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+
+                    <!-- Preview: the design rendered by the engine with random data, beside the design. -->
+                    <DockPanel x:Name="PreviewPanel" Grid.Column="2" Background="{StaticResource PanelBrush}"
+                               DataContext="{Binding DataContext.Preview, RelativeSource={RelativeSource AncestorType=Window}}">
+                        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,6">
+                            <WrapPanel VerticalAlignment="Center">
+                                <Button Content="Refresh" Click="RefreshPreview_Click" Margin="0,0,12,0"
+                                        ToolTip="Render again: the design as shown (edits not saved yet included), with the data below (new random rows)." />
+                                <TextBlock Text="Zoom" Style="{StaticResource ToolbarLabel}" />
+                                <controls:ZoomBar Value="{Binding Zoom}" Minimum="0.25" Maximum="2" SliderWidth="90" Margin="0,0,12,0" />
+                                <Button Content="Save PDF..." Click="SavePreviewPdf_Click"
+                                        IsEnabled="{Binding Pdf, Converter={StaticResource NotNullToBool}}"
+                                        ToolTip="Every page of the last render, as a PDF file." />
+                                <Button Content="Restart engine" Click="RestartEngine_Click" Margin="12,0,0,0"
+                                        ToolTip="Stops the engine and starts a new one, which reads the F&amp;O metadata and labels again: after a change saved in Visual Studio (a table, a data provider, labels)." />
+                            </WrapPanel>
+                        </Border>
+
+                        <!-- The data: random, or a data profile (per user, %LOCALAPPDATA%\D365SSRSTool\profiles), edited below. -->
+                        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="8,4"
+                                DataContext="{Binding Data}">
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBlock Text="Data" Style="{StaticResource ToolbarLabel}" />
+                                <Grid Width="170" Margin="0,2,10,2" VerticalAlignment="Center">
+                                    <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice}" DisplayMemberPath="Title"
+                                              ToolTip="Random data, or a data profile saved for this report: parameter values and dataset rows. Nothing renders before you choose." />
+                                    <TextBlock Text="Choose the data..." IsHitTestVisible="False" Margin="7,0,0,0" VerticalAlignment="Center"
+                                               Foreground="{StaticResource FgMutedBrush}"
+                                               Visibility="{Binding SelectedChoice, Converter={StaticResource NullToVisible}}" />
+                                </Grid>
+                                <TextBlock Text="Rows" Style="{StaticResource ToolbarLabel}" />
+                                <TextBox Text="{Binding Rows, UpdateSourceTrigger=LostFocus}" Width="44" Margin="0,2,10,2" VerticalAlignment="Center"
+                                         ToolTip="Random rows for each dataset not given row by row (0 to 1000)." />
+                                <TextBlock Text="Name" Style="{StaticResource ToolbarLabel}" />
+                                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,2,4,2" VerticalAlignment="Center"
+                                         ToolTip="The profile Save writes: keep the name to update it, type another to save a new one." />
+                                <Button Content="Save" Click="SaveProfile_Click" Margin="0,2,4,2"
+                                        ToolTip="Saves the data as it is now (parameters set here, datasets given) under the name." />
+                                <Button Content="Delete" Click="DeleteProfile_Click" Margin="0,2,10,2"
+                                        IsEnabled="{Binding SelectedChoice.Profile, Converter={StaticResource NotNullToBool}}" />
+                                <Button Content="Import..." Click="ImportProfile_Click" Margin="0,2,4,2"
+                                        ToolTip="Adds an exported profile to the profiles of its report, or turns a capture of the SOG_ReportDataCapture class (D365) into a profile of the report shown." />
+                                <Button Content="Export..." Click="ExportProfile_Click" Margin="0,2,10,2"
+                                        ToolTip="Writes the data as it is now to a profile file." />
+                                <TextBlock Text="edited" Style="{StaticResource MutedText}" VerticalAlignment="Center"
+                                           Visibility="{Binding IsModified, Converter={StaticResource BoolToVisible}}"
+                                           ToolTip="Changed since chosen: renders use it as it is; Save keeps it." />
+                            </WrapPanel>
+                        </Border>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Data.Message}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="8,4,8,0"
+                                   Visibility="{Binding Data.Message, Converter={StaticResource NotNullToVisible}}" />
+
+                        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="3"
+                                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisible}}" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="8,6" />
+
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,8,4">
+                            <CheckBox x:Name="ShowPreviewParameters" Margin="0,0,16,0"
+                                      Content="{Binding Parameters.Count}" ContentStringFormat="Parameters ({0})"
+                                      ToolTip="The values the last render used. A value changed here is kept for the next renders (bold); Reset lets the preview choose it again." />
+                            <CheckBox x:Name="ShowPreviewData" Margin="0,0,16,0"
+                                      Content="{Binding Data.GivenCount}" ContentStringFormat="Datasets ({0} given)"
+                                      ToolTip="Each dataset's rows: random, or given here (typed, or kept from a render)." />
+                            <CheckBox x:Name="ShowPreviewNotes" Content="{Binding Notes.Count}" ContentStringFormat="Notes ({0})"
+                                      ToolTip="The renderer's warnings, and what the preview cannot reproduce." />
+                        </StackPanel>
+                        <ScrollViewer DockPanel.Dock="Top" MaxHeight="220" VerticalScrollBarVisibility="Auto" Margin="8,0,8,4"
+                                      Visibility="{Binding IsChecked, ElementName=ShowPreviewParameters, Converter={StaticResource BoolToVisible}}">
+                            <ItemsControl ItemsSource="{Binding Parameters}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1" ToolTip="{Binding Name}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="180" />
+                                                <ColumnDefinition Width="64" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="Title" Grid.Column="0" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{Binding DataType}" Foreground="{StaticResource FgMutedBrush}" FontSize="11" VerticalAlignment="Center" />
+                                            <TextBox Grid.Column="2" Text="{Binding Value, UpdateSourceTrigger=LostFocus}" />
+                                            <Button Grid.Column="3" Content="Reset" Click="ResetParameter_Click" Margin="4,0,0,0" Padding="6,0"
+                                                    Visibility="{Binding IsPinned, Converter={StaticResource BoolToVisible}}"
+                                                    ToolTip="Let the preview choose this value again, from the next render." />
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsHidden}" Value="True">
+                                                <Setter TargetName="Title" Property="Foreground" Value="{StaticResource FgMutedBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                <Setter TargetName="Title" Property="FontWeight" Value="Bold" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <DockPanel DockPanel.Dock="Top" Margin="8,0,8,4" DataContext="{Binding Data}"
+                                   Visibility="{Binding IsChecked, ElementName=ShowPreviewData, Converter={StaticResource BoolToVisible}}">
+                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                <ComboBox ItemsSource="{Binding DataSets}" SelectedItem="{Binding SelectedDataSet}" DisplayMemberPath="Title"
+                                          MinWidth="240" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <CheckBox Content="Use these rows" IsChecked="{Binding SelectedDataSet.IsGiven}" Margin="0,0,10,0" VerticalAlignment="Center"
+                                          ToolTip="Renders with the rows below (none: an empty dataset) instead of random ones. Typing a row turns it on." />
+                                <Button Content="Keep the last render's rows" Click="KeepRenderedRows_Click" VerticalAlignment="Center"
+                                        ToolTip="Copies the rows this dataset had at the last render (random ones) below, to edit them." />
+                            </WrapPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MutedText}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                       Text="Values as text: 1234.5, 2026-12-31 or 2026-12-31T08:30:00, true/false; an empty cell is no value." />
+                            <DataGrid x:Name="PreviewDataGrid" ItemsSource="{Binding SelectedDataSet.Table}" MaxHeight="260" MinHeight="80"
+                                      AutoGenerateColumns="True" AutoGeneratingColumn="PreviewDataGrid_AutoGeneratingColumn"
+                                      CanUserAddRows="True" CanUserDeleteRows="True" CanUserSortColumns="False"
+                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                        </DockPanel>
+                        <ScrollViewer DockPanel.Dock="Top" MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="8,0,8,4"
+                                      Visibility="{Binding IsChecked, ElementName=ShowPreviewNotes, Converter={StaticResource BoolToVisible}}">
+                            <ItemsControl ItemsSource="{Binding Notes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="{StaticResource WindowBrush}">
+                            <ItemsControl ItemsSource="{Binding Pages}" Margin="8">
+                                <ItemsControl.LayoutTransform>
+                                    <ScaleTransform ScaleX="{Binding Zoom}" ScaleY="{Binding Zoom}" />
+                                </ItemsControl.LayoutTransform>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="8" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                                HorizontalAlignment="Left" ToolTip="{Binding Number, StringFormat=Page {0}}">
+                                            <Image Source="{Binding Path, Converter={StaticResource FileImage}}" Width="{Binding Width}" Height="{Binding Height}"
+                                                   Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
+
+                <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
+
+                <!-- Bottom row: the selected item's expressions (edited with Edit) beside its properties (some editable) and XML. -->
+                <Grid Grid.Row="3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="ExpressionColumn" Width="80*" MinWidth="300" />
+                        <ColumnDefinition Width="5" />
+                        <ColumnDefinition x:Name="PropertiesColumn" Width="20*" MinWidth="180" />
+                    </Grid.ColumnDefinitions>
+
+                    <Grid Grid.Column="0" SizeChanged="ExpressionGrid_SizeChanged">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ExpressionListColumn" Width="260" MinWidth="120" />
+                            <ColumnDefinition Width="5" />
+                            <ColumnDefinition x:Name="ExpressionTextColumn" Width="*" MinWidth="150" />
+                        </Grid.ColumnDefinitions>
+                        <!-- Step C: every property of the selection that takes an expression, set or not (its default in brackets). -->
+                        <ListView x:Name="ExpressionList" Grid.Column="0" ItemsSource="{Binding ExpressionSlots}" SelectedItem="{Binding SelectedSlot}"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" Loaded="ExpressionList_Loaded"
+                                  SelectionChanged="ExpressionList_SelectionChanged"
+                                  ToolTip="Every property of the selection that takes an expression. A value starting with = is an expression, anything else a constant; emptied, the default applies. The choice is kept from item to item.">
+                            <ListView.GroupStyle>
+                                <GroupStyle>
+                                    <GroupStyle.HeaderTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource FgMutedBrush}" Margin="2,6,0,2" />
+                                        </DataTemplate>
+                                    </GroupStyle.HeaderTemplate>
+                                </GroupStyle>
+                            </ListView.GroupStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <!-- The name in full, the value in the width left. -->
+                                    <DockPanel ToolTip="{Binding Shown}">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Name, Converter={StaticResource PathTail}}" />
+                                        <TextBlock Text="{Binding Shown}" Margin="8,0,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{StaticResource FgMutedBrush}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+                        <!-- The expression chosen, coloured; Edit turns it into a text box with what can be inserted in it. -->
+                        <DockPanel Grid.Column="2">
+                            <WrapPanel DockPanel.Dock="Top" Margin="8,4,8,0">
+                                <WrapPanel.Resources>
+                                    <!-- The editing groups: shown while Edit is on, each wrapping as a whole. -->
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Orientation" Value="Horizontal" />
+                                        <Setter Property="Margin" Value="0,0,12,2" />
+                                        <Setter Property="Visibility" Value="{Binding IsChecked, ElementName=EditExpressionToggle, Converter={StaticResource BoolToVisible}}" />
+                                    </Style>
+                                </WrapPanel.Resources>
+                                <ToggleButton x:Name="EditExpressionToggle" Content="Edit" Margin="0,0,8,2" Padding="10,2" Checked="EditExpressionToggle_Checked"
+                                              IsEnabled="{Binding SelectedSlot, Converter={StaticResource NotNullToBool}}"
+                                              ToolTip="Edit the value: = starts an expression, anything else is a constant; empty takes the property away. Apply (Ctrl+Enter) sets it on every item selected; Undo takes it back." />
+                                <StackPanel>
+                                    <Button Content="Apply" Click="ApplyExpression_Click" IsEnabled="{Binding IsDraftChanged}" Margin="0,0,4,0" />
+                                    <Button Content="Cancel" Click="CancelExpression_Click" IsEnabled="{Binding IsDraftChanged}"
+                                            ToolTip="Put the expression's own text back (Esc)." />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Field" Style="{StaticResource ToolbarLabel}" />
+                                    <ComboBox ItemsSource="{Binding InsertableFields}" Width="170" SelectionChanged="InsertChoice_SelectionChanged"
+                                              ToolTip="Inserts a field at the caret: those of the item's dataset first, the others as First(..., dataset)." />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Parameter" Style="{StaticResource ToolbarLabel}" />
+                                    <ComboBox ItemsSource="{Binding InsertableParameters}" Width="150" SelectionChanged="InsertChoice_SelectionChanged"
+                                              ToolTip="Inserts a report parameter at the caret." />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Label" Style="{StaticResource ToolbarLabel}" />
+                                    <TextBox x:Name="LabelIdBox" Width="110" Margin="0,0,2,0" TextChanged="LabelIdBox_TextChanged" KeyDown="LabelIdBox_KeyDown"
+                                             ToolTip="A label id (@SYS7149, @File:Id): its text shows beside it; Insert (or Enter) puts Labels!id at the caret. F4 or ... finds a label by its text." />
+                                    <Button Content="..." Click="FindLabel_Click" Padding="6,3" Margin="0,0,4,0"
+                                            ToolTip="Find labels: search the labels by text or id, as Visual Studio's Find labels (F4 in the Label box)." />
+                                    <Button Content="Insert" Click="InsertLabel_Click" Margin="0,0,6,0" />
+                                    <TextBlock x:Name="LabelTextPreview" VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis"
+                                               Foreground="{StaticResource FgMutedBrush}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <!-- While editing, the reference of the SSRS expression dialog sits on the right. -->
+                            <Grid DockPanel.Dock="Right" Width="560" Margin="0,4,8,4" DataContext="{Binding Reference}"
+                                  Visibility="{Binding IsChecked, ElementName=EditExpressionToggle, Converter={StaticResource BoolToVisible}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="170" />
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBox x:Name="ReferenceSearchBox" Grid.ColumnSpan="2" Margin="0,0,4,4" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Search every category: constants, built-in fields, operators and functions, by name or description." />
+                                <TextBlock Grid.Column="2" Margin="6,0,0,4" Style="{StaticResource MutedText}" VerticalAlignment="Center"
+                                           Text="{Binding Note, TargetNullValue='Double-click or Insert puts it at the caret.'}" TextWrapping="Wrap" />
+                                <ListBox Grid.Row="1" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" DisplayMemberPath="Title" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         Margin="0,0,4,0" ToolTip="The categories of the SSRS expression dialog." />
+                                <ListBox x:Name="ReferenceItems" Grid.Row="1" Grid.Column="1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                                         DisplayMemberPath="Name" Margin="0,0,4,0" MouseDoubleClick="ReferenceItem_DoubleClick" KeyDown="ReferenceItems_KeyDown" />
+                                <DockPanel Grid.Row="1" Grid.Column="2" Margin="6,0,0,0">
+                                    <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Content="Insert" Margin="0,4,0,0" Click="InsertReference_Click"
+                                            IsEnabled="{Binding SelectedItem, Converter={StaticResource NotNullToBool}}" />
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding SelectedItem.Syntax}" FontFamily="Consolas" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                            <TextBlock Text="{Binding SelectedItem.Description}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Grid>
+                            <Grid Margin="8,4">
+                                <TextBox x:Name="ExpressionBox" Text="{Binding ExpressionDraft, UpdateSourceTrigger=PropertyChanged}"
+                                         IsEnabled="{Binding SelectedSlot, Converter={StaticResource NotNullToBool}}"
+                                         AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
+                                         VerticalScrollBarVisibility="Auto" PreviewKeyDown="ExpressionBox_PreviewKeyDown"
+                                         Visibility="{Binding IsChecked, ElementName=EditExpressionToggle, Converter={StaticResource BoolToVisible}}" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ScrollViewer.Style>
+                                        <Style TargetType="ScrollViewer">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=EditExpressionToggle}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ScrollViewer.Style>
+                                    <StackPanel>
+                                        <controls:ExpressionView Expression="{Binding SelectedSlot.Shown}" FontFamily="Consolas" FontSize="13" />
+                                        <ItemsControl ItemsSource="{Binding SelectedReferences}" Margin="0,8,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" Foreground="{StaticResource FgMutedBrush}" FontFamily="Consolas" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </DockPanel>
+                    </Grid>
+
+                    <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+
+                    <TabControl x:Name="DetailTabs" Grid.Column="2">
+                        <TabItem Header="Properties">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl x:Name="PropertyList" ItemsSource="{Binding Properties}" Margin="4">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,1" ToolTip="{Binding Group}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="120" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Top" Margin="0,1,4,0"
+                                                           Foreground="{StaticResource FgMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                <!-- An editable row: Enter or leaving the box sets it, Esc puts it back. -->
+                                                <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" TextWrapping="Wrap" Padding="0"
+                                                         KeyDown="PropertyBox_KeyDown" LostKeyboardFocus="PropertyBox_LostKeyboardFocus">
+                                                    <TextBox.Style>
+                                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                            <Setter Property="IsReadOnly" Value="True" />
+                                                            <Setter Property="BorderThickness" Value="0" />
+                                                            <Setter Property="Background" Value="Transparent" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasOptions}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsEditable}" Value="True">
+                                                                    <Setter Property="IsReadOnly" Value="False" />
+                                                                    <Setter Property="BorderThickness" Value="0,0,0,1" />
+                                                                    <Setter Property="ToolTip" Value="Enter sets it, Esc puts it back; empty: the default." />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBox.Style>
+                                                </TextBox>
+                                                <!-- A row with a list (true or false, the dataset's fields, the textboxes...): picked or typed. -->
+                                                <ComboBox Grid.Column="1" IsEditable="True" IsTextSearchEnabled="False" Text="{Binding Value, Mode=OneWay}"
+                                                          ItemsSource="{Binding Options}" Visibility="{Binding HasOptions, Converter={StaticResource BoolToVisible}}"
+                                                          PreviewKeyDown="PropertyList_PreviewKeyDown" LostKeyboardFocus="PropertyList_LostKeyboardFocus"
+                                                          DropDownClosed="PropertyList_DropDownClosed" ToolTip="Pick a value or type one; Enter sets it, Esc puts it back; empty: the default." />
+                                                <!-- An entry of a list (group on, sort, filter, variable): taken away. -->
+                                                <Button Grid.Column="2" Focusable="False" Width="20" Padding="0" Margin="3,0,0,0" ToolTip="Remove this entry"
+                                                        AutomationProperties.Name="Remove" Click="PropertyRemove_Click"
+                                                        Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisible}}">
+                                                    <Path Data="M0,0 L7,7 M7,0 L0,7" StrokeThickness="1.2" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="XML">
+                            <TextBox Text="{Binding SelectedXml, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas"
+                                     TextWrapping="Wrap" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" />
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

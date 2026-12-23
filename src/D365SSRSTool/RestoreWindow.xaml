@@ -1,0 +1,30 @@
+<Window x:Class="D365SSRSTool.RestoreWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Restore datasets" Width="960" Height="520" MinWidth="560" MinHeight="260"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource FgBrush}">
+    <!-- What the designer's Restore changes in the report's datasets and parameters, before anything is written. -->
+    <DockPanel Margin="10">
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,6" />
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Restore keeps the names stored and adds what the data provider class, query or enum has now; a field or parameter it no longer has is listed as removed. Only the report's datasets and parameters are written; the designs stay as they are." />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="False">
+            <TextBlock x:Name="Blocker" DockPanel.Dock="Left" TextWrapping="Wrap" MaxWidth="640" VerticalAlignment="Center"
+                       Foreground="{StaticResource ErrorBrush}" />
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Padding="14,3" Margin="6,0,0,0" />
+            <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="Write into the report" Padding="14,3" Click="Save_Click"
+                    ToolTip="Writes these changes into the AxReport file (its datasets and parameters only), then reads the report again." />
+        </DockPanel>
+        <DataGrid x:Name="Changes" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Extended"
+                  CanUserReorderColumns="False" GridLinesVisibility="Horizontal">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="80" />
+                <DataGridTextColumn Header="What" Binding="{Binding Area}" Width="120" />
+                <DataGridTextColumn Header="Dataset" Binding="{Binding DataSet}" Width="190" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="220" />
+                <DataGridTextColumn Header="Details" Binding="{Binding Details}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

@@ -1,0 +1,619 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>SOG_ReportDataCapture</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Captures the data a report data provider filled, for the preview of D365SSRSTool: the provider's tables row by
+/// row, sent to the browser as a JSON file that the tool's preview imports as a data profile (Data, Import...).
+/// </summary>
+/// <remarks>
+/// Two ways, chosen in the dialog:
+/// - The last run of a pre-processed provider (invoices, confirmations and other documents): print the report to
+///   screen, keep the viewer open (closing it deletes the data), then capture its data provider here.
+/// - A report given as Report.Design: its parameters are asked, then its provider runs here. Pre-processed providers
+///   need their report's own controller, so they are captured the first way.
+/// Run it from the browser: [environment URL]/?mi=SysClassRunner&cls=SOG_ReportDataCapture
+/// The file is D365SSRSTool's CapturedData (Core\Preview\CapturedData.cs): each table is named after its dataset in
+/// the provider, each column after the data field it feeds less the "Table.1." prefix (enum fields give their value,
+/// Field:NAME(Enum) and Field:LABEL(Enum)); values are invariant text, binary data as Base64.
+/// </remarks>
+public final class SOG_ReportDataCapture
+{
+    #define.CaptureKind('D365SSRSTool.Capture')
+    #define.CaptureFormat('1')
+    #define.UseExistingTempDBTable('useExistingTempDBTable')
+    #define.CreatedTransactionId('CreatedTransactionId')
+    #define.DataMemberAttribute('DataMemberAttribute')
+    #define.CollectionTypeAttribute('AifCollectionTypeAttribute')
+
+    // What a column of an enum field holds.
+    #define.EnumValue(0)
+    #define.EnumName(1)
+    #define.EnumLabel(2)
+
+    System.Text.StringBuilder json;
+    ClassName dataProvider;
+    int maxRows;
+    int tableCount;
+    int parameterCount;
+    str truncatedTables;
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    public static void main(Args _args)
+    {
+        new SOG_ReportDataCapture().run();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asks what to capture, captures it and sends the file.
+    /// </summary>
+    public void run()
+    {
+        Dialog dialog = new Dialog("Capture report data for D365SSRSTool");
+        dialog.addText("Last run: print a document report to screen, keep the viewer open, then capture its data provider.");
+        DialogField providerField = dialog.addFieldValue(extendedTypeStr(ClassName), SOG_ReportDataCapture::lastDataProvider(), "Data provider of the last run");
+        dialog.addText("Or run a report (Report.Design): its parameters are asked next, then its data provider runs here.");
+        DialogField reportField = dialog.addField(extendedTypeStr(SRSCatalogItemName), "Report to run");
+        DialogField rowsField = dialog.addFieldValue(extendedTypeStr(Integer), 1000, "Rows per table at most");
+
+        if (!dialog.run())
+        {
+            return;
+        }
+
+        maxRows = max(1, any2Int(rowsField.value()));
+        if (reportField.value())
+        {
+            this.captureReport(reportField.value());
+        }
+        else
+        {
+            this.captureLastRun(providerField.value());
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lastDataProvider</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The data provider of the current user's last pre-processed run that is still open.
+    /// </summary>
+    private static ClassName lastDataProvider()
+    {
+        SrsReportPreProcessedDetails details;
+
+        select firstonly details
+            order by details.CreatedDateTime desc
+            where details.CreatedBy == curUserId()
+               && details.IsPreviewData == NoYes::No;
+
+        return details.RdpName;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>captureLastRun</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Writes the tables of the current user's last run of a pre-processed provider, read where the report server
+    /// reads them: the TempDB tables named in the run's details, or the rows the run inserted into regular tables.
+    /// </summary>
+    private void captureLastRun(ClassName _provider)
+    {
+        SrsReportPreProcessedDetails details;
+
+        if (!_provider)
+        {
+            throw error("Name the data provider of the last run, or a report to run.");
+        }
+
+        SRSReportProviderMetadata metadata = SRSReportProviderMetadata::constructWithName(_provider);
+        if (!metadata.isPreProcessingRegular() && !metadata.isPreProcessingTempDB())
+        {
+            throw error(strFmt("%1 is not pre-processed: its data is gone once the report is shown. Give the report to run instead.", _provider));
+        }
+
+        select firstonly details
+            order by details.CreatedDateTime desc
+            where details.CreatedBy == curUserId()
+               && details.RdpName == _provider
+               && details.IsPreviewData == NoYes::No;
+
+        if (!details)
+        {
+            throw error(strFmt("No run of %1 is open: print the report to screen and keep the viewer open while capturing.", _provider));
+        }
+
+        SrsReportDataProviderBase provider = metadata.getRdpDictClass().makeObject() as SrsReportDataProviderBase;
+        Set tables = metadata.getReportSchema(provider).getReportDataTables();
+        Map tempDbNames = metadata.isPreProcessingTempDB()
+            ? SrsReportPreProcessedDetails::getTempDbNamesMapFromReportPreProcessedDetails(details)
+            : null;
+
+        this.start(_provider, null);
+        SetEnumerator enumerator = tables.getEnumerator();
+        while (enumerator.moveNext())
+        {
+            SRSReportDataTable table = enumerator.current();
+            DictTable dictTable = table.getDictTable();
+
+            if (tempDbNames)
+            {
+                if (!tempDbNames.exists(table.getTableName()))
+                {
+                    throw error(strFmt("The run of %1 has no %2 any more: print the report again and keep the viewer open.", _provider, table.getTableName()));
+                }
+                Common buffer = dictTable.makeRecord();
+                new ExecutePermission().assert();
+                dictTable.callObject(#UseExistingTempDBTable, buffer, tempDbNames.lookup(table.getTableName()));
+                CodeAccessPermission::revertAssert();
+                this.writeTable(table, buffer, null);
+            }
+            else
+            {
+                Query query = new Query();
+                QueryBuildDataSource dataSource = query.addDataSource(dictTable.id());
+                dataSource.addRange(fieldName2Id(dictTable.id(), #CreatedTransactionId)).value(queryValue(details.createdTransactionId));
+                this.writeTable(table, null, new QueryRun(query));
+            }
+        }
+        this.finish();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>captureReport</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asks the report's parameters, runs its data provider as the report server would and writes its tables.
+    /// </summary>
+    private void captureReport(SRSCatalogItemName _report)
+    {
+        SrsReportRunController controller = new SrsReportRunController();
+        controller.parmReportName(_report);
+        controller.parmLoadFromSysLastValue(true);
+        controller.parmShowDialog(true);
+
+        SrsReportDataContract contract = controller.parmReportContract();
+        ClassName providerName = contract.parmRdpName();
+        if (!providerName)
+        {
+            throw error(strFmt("%1 has no report data provider: the preview fills query datasets itself.", _report));
+        }
+
+        SRSReportProviderMetadata metadata = SRSReportProviderMetadata::constructWithName(providerName);
+        if (metadata.isPreProcessingRegular() || metadata.isPreProcessingTempDB())
+        {
+            throw error(strFmt("%1 is pre-processed: print %2 to screen from where it is printed, keep the viewer open, then capture the last run of %1.", providerName, _report));
+        }
+
+        if (!controller.prompt())
+        {
+            return;
+        }
+
+        contract = controller.parmReportContract();
+        SrsReportDataProviderBase provider = metadata.getRdpDictClass().makeObject() as SrsReportDataProviderBase;
+        provider.parmMetadata(metadata);
+        Object rdpContract = contract.parmRdpContract();
+        if (rdpContract)
+        {
+            provider.parmDataContract(rdpContract);
+        }
+
+        Map queries = contract.parmQueryContracts();
+        if (queries && queries.elements() > 0)
+        {
+            MapEnumerator queryEnumerator = queries.getEnumerator();
+            queryEnumerator.moveNext();
+            provider.parmQuery(queryEnumerator.currentValue());
+        }
+
+        provider.processReport();
+
+        this.start(providerName, rdpContract);
+        SetEnumerator enumerator = metadata.getReportSchema(provider).getReportDataTables().getEnumerator();
+        while (enumerator.moveNext())
+        {
+            SRSReportDataTable table = enumerator.current();
+            this.writeTable(table, table.getRecord(), null);
+        }
+        this.finish();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>start</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Begins the file: what was captured, where and when, and the data contract's members.
+    /// </summary>
+    private void start(ClassName _provider, Object _contract)
+    {
+        dataProvider = _provider;
+        tableCount = 0;
+        parameterCount = 0;
+        truncatedTables = '';
+        json = new System.Text.StringBuilder();
+        json.Append('{"Kind":' + SOG_ReportDataCapture::quoted(#CaptureKind));
+        json.Append(',"Format":' + #CaptureFormat);
+        json.Append(',"DataProvider":' + SOG_ReportDataCapture::quoted(_provider));
+        json.Append(',"Company":' + SOG_ReportDataCapture::quoted(curExt()));
+        json.Append(',"Language":' + SOG_ReportDataCapture::quoted(infolog.language()));
+        json.Append(',"CapturedAt":' + SOG_ReportDataCapture::quoted(SOG_ReportDataCapture::utcText(DateTimeUtil::utcNow())));
+        json.Append(',"Parameters":[');
+        this.writeContract(_contract);
+        json.Append('],"DataSets":[');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>writeContract</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Writes the data contract's members (nested contracts too) that hold one value.
+    /// </summary>
+    private void writeContract(Object _contract)
+    {
+        if (!_contract)
+        {
+            return;
+        }
+
+        SysDictClass dictClass = new SysDictClass(classIdGet(_contract));
+        SetEnumerator enumerator = dictClass.methods(true, false, true).getEnumerator();
+        while (enumerator.moveNext())
+        {
+            SysDictMethod dictMethod = enumerator.current();
+            DataMemberAttribute member = dictMethod.getAttribute(#DataMemberAttribute);
+            if (!member || dictMethod.getAttribute(#CollectionTypeAttribute))
+            {
+                continue;
+            }
+
+            anytype value = dictClass.callObject(dictMethod.name(), _contract);
+            if (dictMethod.returnType() == Types::Class)
+            {
+                this.writeContract(value);
+                continue;
+            }
+
+            str text = SOG_ReportDataCapture::valueText(value, typeOf(value));
+            json.Append(parameterCount ? ',' : '');
+            parameterCount++;
+            json.Append('{"Name":' + SOG_ReportDataCapture::quoted(member.Name() ? member.Name() : dictMethod.name()));
+            json.Append(',"Value":' + SOG_ReportDataCapture::quoted(text) + '}');
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>writeTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Writes one of the provider's tables: its rows from the buffer given (a temporary table holds them) or from the
+    /// query given, at most <c>maxRows</c>.
+    /// </summary>
+    private void writeTable(SRSReportDataTable _table, Common _buffer, QueryRun _queryRun)
+    {
+        DictTable dictTable = _table.getDictTable();
+        List columns = SOG_ReportDataCapture::columns(dictTable);
+        str name = _table.parmDataSetName() ? _table.parmDataSetName() : _table.getTableName();
+
+        json.Append(tableCount ? ',' : '');
+        json.Append('{"Name":' + SOG_ReportDataCapture::quoted(name) + ',"Columns":[');
+        ListEnumerator columnEnumerator = columns.getEnumerator();
+        boolean first = true;
+        while (columnEnumerator.moveNext())
+        {
+            container column = columnEnumerator.current();
+            json.Append((first ? '' : ',') + SOG_ReportDataCapture::quoted(conPeek(column, 4)));
+            first = false;
+        }
+        json.Append('],"Rows":[');
+
+        int rows;
+        boolean more;
+        if (_queryRun)
+        {
+            more = _queryRun.next();
+            while (more && rows < maxRows)
+            {
+                this.writeRow(_queryRun.get(dictTable.id()), columns, rows);
+                rows++;
+                more = _queryRun.next();
+            }
+        }
+        else if (_buffer)
+        {
+            select _buffer;
+            more = _buffer.RecId != 0;
+            while (more && rows < maxRows)
+            {
+                this.writeRow(_buffer, columns, rows);
+                rows++;
+                next _buffer;
+                more = _buffer.RecId != 0;
+            }
+        }
+        json.Append(']}');
+
+        if (more)
+        {
+            truncatedTables += (truncatedTables ? ', ' : '') + name;
+        }
+        tableCount++;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>columns</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The table's columns, each [field id with its array index, base type, enum id, column name, what an enum column
+    /// holds]: one per field and array element, three for an enum field (value, Field:NAME(Enum), Field:LABEL(Enum)).
+    /// System fields stay: reports bind RecId, CreatedTransactionId, createdDateTime and the like as data fields.
+    /// </summary>
+    private static List columns(DictTable _dictTable)
+    {
+        List columns = new List(Types::Container);
+        int fieldCount = _dictTable.fieldCnt();
+
+        for (int i = 1; i <= fieldCount; i++)
+        {
+            FieldId tableFieldId = _dictTable.fieldCnt2Id(i);
+            DictField dictField = new DictField(_dictTable.id(), tableFieldId);
+            int arraySize = max(1, dictField.arraySize());
+            Types fieldType = dictField.baseType();
+            for (int arrayIndex = 1; arrayIndex <= arraySize; arrayIndex++)
+            {
+                FieldId columnFieldId = arraySize > 1 ? fieldId2Ext(tableFieldId, arrayIndex) : tableFieldId;
+                str columnName = arraySize > 1 ? strFmt('%1[%2]', dictField.name(), arrayIndex) : dictField.name();
+                columns.addEnd([columnFieldId, fieldType, dictField.enumId(), columnName, #EnumValue]);
+                if (fieldType == Types::Enum)
+                {
+                    str enumName = enumId2Name(dictField.enumId());
+                    columns.addEnd([columnFieldId, fieldType, dictField.enumId(), strFmt('%1:NAME(%2)', columnName, enumName), #EnumName]);
+                    columns.addEnd([columnFieldId, fieldType, dictField.enumId(), strFmt('%1:LABEL(%2)', columnName, enumName), #EnumLabel]);
+                }
+            }
+        }
+        return columns;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>writeRow</Name>
+				<Source><![CDATA[
+    private void writeRow(Common _record, List _columns, int _index)
+    {
+        json.Append(_index ? ',[' : '[');
+        ListEnumerator enumerator = _columns.getEnumerator();
+        boolean first = true;
+        while (enumerator.moveNext())
+        {
+            container column = enumerator.current();
+            FieldId fieldId = conPeek(column, 1);
+            Types type = conPeek(column, 2);
+            int holds = conPeek(column, 5);
+            anytype value = _record.(fieldId);
+            str text;
+
+            if (type == Types::Enum)
+            {
+                DictEnum dictEnum = new DictEnum(conPeek(column, 3));
+                int number = any2Int(value);
+                switch (holds)
+                {
+                    case #EnumName:
+                        text = dictEnum.value2Symbol(number);
+                        break;
+                    case #EnumLabel:
+                        text = dictEnum.value2Label(number);
+                        break;
+                    default:
+                        text = int2Str(number);
+                        break;
+                }
+            }
+            else
+            {
+                text = SOG_ReportDataCapture::valueText(value, type);
+            }
+
+            json.Append((first ? '' : ',') + SOG_ReportDataCapture::quoted(text));
+            first = false;
+        }
+        json.Append(']');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>valueText</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A value as D365SSRSTool reads it: invariant numbers, ISO dates, Base64 binary data.
+    /// </summary>
+    private static str valueText(anytype _value, Types _type)
+    {
+        switch (_type)
+        {
+            case Types::String, Types::RString, Types::VarString:
+                return _value;
+            case Types::Integer:
+                return int2Str(_value);
+            case Types::Int64:
+                return int642Str(_value);
+            case Types::Real:
+                return SOG_ReportDataCapture::realText(_value);
+            case Types::Date:
+                return SOG_ReportDataCapture::dateText(_value);
+            case Types::UtcDateTime:
+                return SOG_ReportDataCapture::utcText(_value);
+            case Types::Enum:
+                return int2Str(any2Int(_value));
+            case Types::Guid:
+                return guid2Str(_value);
+            case Types::Container:
+                return SOG_ReportDataCapture::binaryText(_value);
+            default:
+                return '';
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>realText</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// 1234.5: invariant, without trailing zeros.
+    /// </summary>
+    private static str realText(real _value)
+    {
+        System.Decimal number = _value;
+        return number.ToString('G29', System.Globalization.CultureInfo::get_InvariantCulture());
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dateText</Name>
+				<Source><![CDATA[
+    private static str dateText(date _value)
+    {
+        return date2Str(_value, 321, DateDay::Digits2, DateSeparator::Hyphen, DateMonth::Digits2, DateSeparator::Hyphen, DateYear::Digits4);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>utcText</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// 2026-12-31T08:30:00, as stored (UTC); empty when not set.
+    /// </summary>
+    private static str utcText(utcdatetime _value)
+    {
+        str day = SOG_ReportDataCapture::dateText(DateTimeUtil::date(_value));
+        if (!day)
+        {
+            return '';
+        }
+
+        int seconds = DateTimeUtil::time(_value);
+        return day
+            + 'T' + num2Str0(seconds div 3600, 2, 0, 0, 0)
+            + ':' + num2Str0(seconds mod 3600 div 60, 2, 0, 0, 0)
+            + ':' + num2Str0(seconds mod 60, 2, 0, 0, 0);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>binaryText</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The bytes of a container that holds binary data (an image), as Base64; empty for any other container.
+    /// </summary>
+    private static str binaryText(container _value)
+    {
+        if (!conLen(_value))
+        {
+            return '';
+        }
+
+        try
+        {
+            Binary binary = Binary::constructFromContainer(_value);
+            System.IO.Stream stream = binary.getMemoryStream();
+            System.IO.MemoryStream bytes = new System.IO.MemoryStream();
+            stream.CopyTo(bytes);
+            return System.Convert::ToBase64String(bytes.ToArray());
+        }
+        catch
+        {
+            return '';
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>quoted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The text as a JSON string; control characters other than line breaks and tabs are left out.
+    /// </summary>
+    private static str quoted(str _text)
+    {
+        str text = strReplace(_text, '\\', '\\\\');
+        text = strReplace(text, '"', '\\"');
+        text = strReplace(text, '\r', '\\r');
+        text = strReplace(text, '\n', '\\n');
+        text = strReplace(text, '\t', '\\t');
+        return '"' + strRem(text, SOG_ReportDataCapture::controlCharacters()) + '"';
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>controlCharacters</Name>
+				<Source><![CDATA[
+    private static str controlCharacters()
+    {
+        str characters;
+        for (int code = 1; code < 32; code++)
+        {
+            if (code != 9 && code != 10 && code != 13)
+            {
+                characters += num2Char(code);
+            }
+        }
+        return characters;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>finish</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Ends the file and sends it to the browser.
+    /// </summary>
+    private void finish()
+    {
+        json.Append(']}');
+        File::SendStringAsFileToUser(json.ToString(), dataProvider + '.capture.json');
+        info(strFmt("Captured %1 tables of %2. In D365SSRSTool, open the report, then Data, Import... in its preview.", tableCount, dataProvider));
+        if (truncatedTables)
+        {
+            warning(strFmt("Only the first %1 rows were kept of: %2.", maxRows, truncatedTables));
+        }
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

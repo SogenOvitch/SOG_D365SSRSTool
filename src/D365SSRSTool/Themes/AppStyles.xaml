@@ -1,0 +1,40 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:D365SSRSTool">
+
+    <!-- Named styles used only by this app's screens. The look of stock controls belongs in Dark.xaml. -->
+
+    <local:InverseBoolConverter x:Key="InverseBool" />
+    <local:NullToVisibilityConverter x:Key="NullToVisible" WhenNull="True" />
+    <local:NullToVisibilityConverter x:Key="NotNullToVisible" WhenNull="False" />
+    <local:PathTailConverter x:Key="PathTail" />
+    <local:FileImageConverter x:Key="FileImage" />
+    <local:NotNullConverter x:Key="NotNullToBool" />
+    <BooleanToVisibilityConverter x:Key="BoolToVisible" />
+
+    <!-- MatchBrush and SearchableTreeItem (the trees' search) come from WpfKit's Dark.xaml. -->
+
+    <Style x:Key="PaneHeader" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource FgMutedBrush}" />
+        <Setter Property="Margin" Value="0,8,0,2" />
+    </Style>
+
+    <Style x:Key="ToolbarLabel" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource FgMutedBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+    </Style>
+
+    <Style x:Key="Placeholder" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource FgMutedBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+</ResourceDictionary>
