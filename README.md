@@ -284,6 +284,9 @@ explains each entry and inserts it with a double click. Besides the functions, i
   name; the others open the form of one kind of record (a customer, a voucher...) and are in the Application Suite, which the
   model of the report has to reference.
 
+Drag the bar between the expression and the list to share the width: what the list gains goes to the explanations. The width is
+kept for the next time.
+
 **...** beside **Label** (or F4) searches the labels by text or by id.
 
 **Label text** shows labels as their text, in the language chosen beside it; untick it to see their ids.

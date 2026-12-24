@@ -490,7 +490,9 @@
                         <ColumnDefinition x:Name="PropertiesColumn" Width="20*" MinWidth="180" />
                     </Grid.ColumnDefinitions>
 
-                    <Grid Grid.Column="0" SizeChanged="ExpressionGrid_SizeChanged">
+                    <!-- The frames whose SizeChanged is listened to have the width there is; a grid short of room reports what its columns take. -->
+                    <Border Grid.Column="0" SizeChanged="ExpressionPane_SizeChanged">
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="ExpressionListColumn" Width="260" MinWidth="120" />
                             <ColumnDefinition Width="5" />
@@ -523,8 +525,19 @@
                         </ListView>
                         <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
                         <!-- The expression chosen, coloured; Edit turns it into a text box with what can be inserted in it. -->
-                        <DockPanel Grid.Column="2">
-                            <WrapPanel DockPanel.Dock="Top" Margin="8,4,8,0">
+                        <Border Grid.Column="2" SizeChanged="ExpressionEditor_SizeChanged">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <!-- The splitter and the reference take room while editing only (ShowReferenceColumn). -->
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="ExpressionBoxColumn" Width="*" MinWidth="120" />
+                                <ColumnDefinition x:Name="ReferenceSplitterColumn" Width="0" />
+                                <ColumnDefinition x:Name="ReferenceColumn" Width="0" />
+                            </Grid.ColumnDefinitions>
+                            <WrapPanel Grid.ColumnSpan="3" Margin="8,4,8,0">
                                 <WrapPanel.Resources>
                                     <!-- The editing groups: shown while Edit is on, each wrapping as a whole. -->
                                     <Style TargetType="StackPanel">
@@ -533,7 +546,7 @@
                                         <Setter Property="Visibility" Value="{Binding IsChecked, ElementName=EditExpressionToggle, Converter={StaticResource BoolToVisible}}" />
                                     </Style>
                                 </WrapPanel.Resources>
-                                <ToggleButton x:Name="EditExpressionToggle" Content="Edit" Margin="0,0,8,2" Padding="10,2" Checked="EditExpressionToggle_Checked"
+                                <ToggleButton x:Name="EditExpressionToggle" Content="Edit" Margin="0,0,8,2" Padding="10,2" Checked="EditExpressionToggle_Checked" Unchecked="EditExpressionToggle_Unchecked"
                                               IsEnabled="{Binding SelectedSlot, Converter={StaticResource NotNullToBool}}"
                                               ToolTip="Edit the value: = starts an expression, anything else is a constant; empty takes the property away. Apply (Ctrl+Enter) sets it on every item selected; Undo takes it back." />
                                 <StackPanel>
@@ -564,19 +577,22 @@
                                                Foreground="{StaticResource FgMutedBrush}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                                 </StackPanel>
                             </WrapPanel>
-                            <!-- While editing, the reference of the SSRS expression dialog sits on the right. -->
-                            <Grid DockPanel.Dock="Right" Width="560" Margin="0,4,8,4" DataContext="{Binding Reference}"
+                            <GridSplitter Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,4" ResizeBehavior="PreviousAndNext"
+                                          ToolTip="Drag to share the width between the expression and the explanations." />
+                            <!-- While editing, the reference of the SSRS expression dialog sits on the right. The width it is given goes to
+                                 the explanation; short of room, its lists shrink with it. -->
+                            <Grid Grid.Row="1" Grid.Column="2" Margin="4,4,8,4" DataContext="{Binding Reference}"
                                   Visibility="{Binding IsChecked, ElementName=EditExpressionToggle, Converter={StaticResource BoolToVisible}}">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="185" />
-                                    <ColumnDefinition Width="160" />
-                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="185*" MaxWidth="185" />
+                                    <ColumnDefinition Width="160*" MaxWidth="160" />
+                                    <ColumnDefinition Width="215*" />
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
-                                <TextBox x:Name="ReferenceSearchBox" Grid.ColumnSpan="2" Margin="0,0,4,4" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                                <TextBox x:Name="ReferenceSearchBox" Grid.ColumnSpan="2" VerticalAlignment="Top" Margin="0,0,4,4" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="Search every category by name or description: constants, built-in fields, the report's parameters and datasets, operators, functions and links to D365." />
                                 <TextBlock Grid.Column="2" Margin="6,0,0,4" Style="{StaticResource MutedText}" VerticalAlignment="Center"
                                            Text="{Binding Note, TargetNullValue='Double-click or Insert puts it at the caret.'}" TextWrapping="Wrap" />
@@ -612,7 +628,7 @@
                                     </ScrollViewer>
                                 </DockPanel>
                             </Grid>
-                            <Grid Margin="8,4">
+                            <Grid Grid.Row="1" Margin="8,4,4,4">
                                 <TextBox x:Name="ExpressionBox" Text="{Binding ExpressionDraft, UpdateSourceTrigger=PropertyChanged}"
                                          IsEnabled="{Binding SelectedSlot, Converter={StaticResource NotNullToBool}}"
                                          AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="13"
@@ -640,8 +656,10 @@
                                     </StackPanel>
                                 </ScrollViewer>
                             </Grid>
-                        </DockPanel>
+                        </Grid>
+                        </Border>
                     </Grid>
+                    </Border>
 
                     <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
 

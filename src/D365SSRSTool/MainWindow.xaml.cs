@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         Share(PropertiesColumn, ExpressionColumn, s.PropertiesShare);
         if (s.ExpressionPanelHeight >= ExpressionRow.MinHeight) ExpressionRow.Height = new GridLength(s.ExpressionPanelHeight);
         if (s.ExpressionListWidth >= ExpressionListColumn.MinWidth) ExpressionListColumn.Width = new GridLength(s.ExpressionListWidth);
+        if (s.ReferenceWidth >= ReferenceMinWidth) _referenceWidth = s.ReferenceWidth;
         DesignViewModel design = viewModel.Design;
         design.Zoom = Math.Clamp(s.Zoom, 0.25, 4);
         design.LabelLanguage = string.IsNullOrWhiteSpace(s.LabelLanguage) ? design.LabelLanguage : s.LabelLanguage;
@@ -144,6 +145,7 @@ public partial class MainWindow : Window
         s.PropertiesShare = ShareOf(PropertiesColumn.ActualWidth, ExpressionColumn.ActualWidth, s.PropertiesShare);
         s.ExpressionPanelHeight = ExpressionRow.ActualHeight;
         s.ExpressionListWidth = ExpressionListColumn.Width.Value;       // the width chosen, also when a narrow window shows less
+        s.ReferenceWidth = ReferenceWidth;
         s.Zoom = _viewModel.Design.Zoom;
         s.LabelLanguage = _viewModel.Design.LabelLanguage;
         s.ShowExpressions = _viewModel.Design.ShowExpressions;
@@ -1095,7 +1097,7 @@ public partial class MainWindow : Window
     }
 
     // The list keeps its width, but leaves the expression room when the window or the properties take it.
-    private void ExpressionGrid_SizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void ExpressionPane_SizeChanged(object sender, SizeChangedEventArgs e) =>
         ExpressionListColumn.MaxWidth = Math.Max(ExpressionListColumn.MinWidth, e.NewSize.Width - ExpressionTextColumn.MinWidth - 5);
 
     // The slots by group (Text, Font, Paragraph, Style, Border...), as the pane lists them.
@@ -1115,9 +1117,32 @@ public partial class MainWindow : Window
     // The reference is built when the editor first opens (it reads Visual Studio's help texts).
     private void EditExpressionToggle_Checked(object sender, RoutedEventArgs e)
     {
+        ShowReferenceColumn(true);
         _ = _viewModel.Design.Reference.LoadAsync();
         _viewModel.Design.PrefetchLabelFiles();
     }
+
+    private void EditExpressionToggle_Unchecked(object sender, RoutedEventArgs e) => ShowReferenceColumn(false);
+
+    private const double ReferenceMinWidth = 220;
+
+    private double _referenceWidth = new AppSettings().ReferenceWidth;
+
+    // The width chosen, also when a narrow window shows less.
+    private double ReferenceWidth => ReferenceColumn.Width.Value > 0 ? ReferenceColumn.Width.Value : _referenceWidth;
+
+    /// <summary>Gives the reference its width beside the expression, or takes it back; the width chosen is kept meanwhile.</summary>
+    private void ShowReferenceColumn(bool visible)
+    {
+        _referenceWidth = ReferenceWidth;
+        ReferenceSplitterColumn.Width = new GridLength(visible ? 5 : 0);
+        ReferenceColumn.MinWidth = visible ? ReferenceMinWidth : 0;
+        ReferenceColumn.Width = new GridLength(visible ? _referenceWidth : 0);
+    }
+
+    // The reference keeps its width, but leaves the expression room when the window or the panes beside take it.
+    private void ExpressionEditor_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        ReferenceColumn.MaxWidth = Math.Max(ReferenceMinWidth, e.NewSize.Width - ExpressionBoxColumn.MinWidth - 5);
 
     // The category kept from another item may have moved in the list: shown.
     private void ReferenceCategories_SelectionChanged(object sender, SelectionChangedEventArgs e)

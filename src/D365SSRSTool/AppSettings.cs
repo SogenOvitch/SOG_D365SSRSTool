@@ -34,6 +34,9 @@ public sealed class AppSettings
     /// <summary>Width of the list of expression properties, left of the expression, in DIPs.</summary>
     public double ExpressionListWidth { get; set; } = 260;
 
+    /// <summary>Width of the reference (its lists and explanation) beside the expression being edited, in DIPs.</summary>
+    public double ReferenceWidth { get; set; } = 575;
+
     public bool ShowLabelText { get; set; }
 
     public bool ShowExpressions { get; set; }
