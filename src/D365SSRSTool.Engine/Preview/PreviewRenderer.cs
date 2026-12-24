@@ -57,6 +57,7 @@ namespace D365SSRSTool.Engine.Preview
             var report = new LocalReport();
             report.LoadReportDefinition(new StringReader(preview.Xml));
             report.EnableHyperlinks = true;   // drill-through links: their stand-ins return Nothing, so they go nowhere
+            report.EnableExternalImages = true;   // else any image at an address fails the report; see ExternalImages for the wait
             report.ShowDetailedSubreportMessages = true;   // a subreport that fails shows why, in its place on the page
             foreach (KeyValuePair<string, SubreportData> sub in subreports ?? new Dictionary<string, SubreportData>())
                 report.LoadSubreportDefinition(sub.Key, new StringReader(sub.Value.Preview.Xml));
@@ -76,12 +77,15 @@ namespace D365SSRSTool.Engine.Preview
         {
             LocalReport report = Load(preview, preview.DataSets.Select(set => RandomData.Build(set, rowsPerDataSet)));
 
-            var result = new RenderResult();
-            result.Pdf = report.Render("PDF", null, out _, out _, out _, out _, out Warning[] warnings);
-            result.Pages = PdfPageCount(result.Pdf);   // GetTotalPages() stays 0 after a PDF render
-            result.Warnings.AddRange(warnings.Select(Describe));
-            result.FirstPagePng = report.Render("IMAGE", FirstPageAsPng, out _, out _, out _, out _, out _);
-            return result;
+            using (ExternalImages images = ExternalImages.Limit())
+            {
+                var result = new RenderResult();
+                result.Pdf = report.Render("PDF", null, out _, out _, out _, out _, out Warning[] warnings);
+                result.Pages = PdfPageCount(result.Pdf);   // GetTotalPages() stays 0 after a PDF render
+                AddWarnings(result.Warnings, warnings, images);
+                result.FirstPagePng = report.Render("IMAGE", FirstPageAsPng, out _, out _, out _, out _, out _);
+                return result;
+            }
         }
 
         /// <summary>
@@ -94,22 +98,32 @@ namespace D365SSRSTool.Engine.Preview
             Directory.CreateDirectory(folder);
             var result = new PagesResult { Pdf = Path.Combine(folder, "report.pdf") };
 
-            byte[] pdf = report.Render("PDF", null, out _, out _, out _, out _, out Warning[] warnings);
-            File.WriteAllBytes(result.Pdf, pdf);
-            result.Pages = PdfPageCount(pdf);
-            result.Warnings.AddRange(warnings.Select(Describe));
-
-            string resolution = Math.Max(48, Math.Min(dpi, 600)).ToString(CultureInfo.InvariantCulture);
-            for (int page = 1; page <= Math.Min(result.Pages, maxPages); page++)
+            using (ExternalImages images = ExternalImages.Limit())
             {
-                string deviceInfo = "<DeviceInfo><OutputFormat>PNG</OutputFormat>" +
-                                    $"<StartPage>{page}</StartPage><EndPage>{page}</EndPage>" +
-                                    $"<DpiX>{resolution}</DpiX><DpiY>{resolution}</DpiY></DeviceInfo>";
-                string file = Path.Combine(folder, $"page{page:000}.png");
-                File.WriteAllBytes(file, report.Render("IMAGE", deviceInfo, out _, out _, out _, out _, out _));
-                result.PageImages.Add(file);
+                byte[] pdf = report.Render("PDF", null, out _, out _, out _, out _, out Warning[] warnings);
+                File.WriteAllBytes(result.Pdf, pdf);
+                result.Pages = PdfPageCount(pdf);
+                AddWarnings(result.Warnings, warnings, images);
+
+                string resolution = Math.Max(48, Math.Min(dpi, 600)).ToString(CultureInfo.InvariantCulture);
+                for (int page = 1; page <= Math.Min(result.Pages, maxPages); page++)
+                {
+                    string deviceInfo = "<DeviceInfo><OutputFormat>PNG</OutputFormat>" +
+                                        $"<StartPage>{page}</StartPage><EndPage>{page}</EndPage>" +
+                                        $"<DpiX>{resolution}</DpiX><DpiY>{resolution}</DpiY></DeviceInfo>";
+                    string file = Path.Combine(folder, $"page{page:000}.png");
+                    File.WriteAllBytes(file, report.Render("IMAGE", deviceInfo, out _, out _, out _, out _, out _));
+                    result.PageImages.Add(file);
+                }
             }
             return result;
+        }
+
+        // The servers that did not answer first: the renderer only says their requests were canceled.
+        private static void AddWarnings(List<string> to, Warning[] warnings, ExternalImages images)
+        {
+            to.AddRange(images.Silent.Select(server => $"No answer from {server} within {ExternalImages.Wait.TotalSeconds:0} s: its images are not shown."));
+            to.AddRange(warnings.Select(Describe));
         }
 
         private static string Describe(Warning w) => $"{w.Severity} {w.Code} {w.ObjectName}: {w.Message}";

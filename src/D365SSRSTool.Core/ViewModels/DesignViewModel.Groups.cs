@@ -45,7 +45,8 @@ public sealed partial class DesignViewModel
         try
         {
             string around = (NamedGroup(spec.Axis) ?? editor.GroupOf(spec.Axis, index)) is { } group ? $"the group {group}" : $"{Line(spec.Axis)} {index + 1}";
-            IReadOnlyList<RdlChange> changes = editor.AddGroup(spec, index, out int first, NamedGroup(spec.Axis));
+            List<RdlChange> changes = [.. editor.AddGroup(spec, index, out int first, NamedGroup(spec.Axis))];
+            string grown = Grow(changes, [cell.Tablix.Element]);
             string name = spec.Name.Trim();
             Do(new DesignEdit($"Group {name} added to {cell.Tablix.Name}", changes));
             SelectMade(cell, spec.Axis, first, asLine);
@@ -56,7 +57,7 @@ public sealed partial class DesignViewModel
                 _ => $"after {around}",
             };
             string lines = editor.Created.Count == 0 ? string.Empty : $"; new textboxes {string.Join(", ", editor.Created)}";
-            Status = $"Added the group {name} to {cell.Tablix.Name}, {where}, grouped by {spec.Expression.Trim()}{lines}.";
+            Status = $"Added the group {name} to {cell.Tablix.Name}, {where}, grouped by {spec.Expression.Trim()}{lines}.{grown}";
             return null;
         }
         catch (TablixEditException ex)

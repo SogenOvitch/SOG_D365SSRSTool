@@ -33,10 +33,11 @@ public sealed partial class DesignViewModel
         try
         {
             string? group = named ?? editor.GroupOf(axis, index);
-            IReadOnlyList<RdlChange> changes = editor.AddTotal(axis, index, before, field => IsNumeric(cell.Tablix, field), formats.GetValueOrDefault, out int at, out var totals, named);
+            List<RdlChange> changes = [.. editor.AddTotal(axis, index, before, field => IsNumeric(cell.Tablix, field), formats.GetValueOrDefault, out int at, out var totals, named)];
+            string grown = Grow(changes, [cell.Tablix.Element]);
             Do(new DesignEdit($"Total of the group {group} added to {cell.Tablix.Name}", changes));
             SelectedItem = axis == TablixAxis.Row ? CellItem(cell.Tablix.Name, at, totals[0].Across) : CellItem(cell.Tablix.Name, totals[0].Across, at);
-            Status = $"Added a total {(before ? "before" : "after")} the group {group} of {cell.Tablix.Name}: {string.Join(", ", totals.Select(t => t.Expression))}.";
+            Status = $"Added a total {(before ? "before" : "after")} the group {group} of {cell.Tablix.Name}: {string.Join(", ", totals.Select(t => t.Expression))}.{grown}";
             return null;
         }
         catch (TablixEditException ex)

@@ -122,7 +122,7 @@ public sealed partial class DesignViewModel
             Status = $"{Describe(how)}: nothing to change.";
             return null;
         }
-        DoPlaced(boxes, $"{Describe(how)}: {what}", changes);
+        DoPlaced(Elements(boxes), $"{Describe(how)}: {what}", changes);
         return null;
     }
 

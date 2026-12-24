@@ -156,7 +156,7 @@ public sealed class DesignTableTests : IDisposable
         dialog.AllCommand.Execute(null);
         Assert.Equal("4 columns, 4in wide: wider than the 1in left in Body.", dialog.Summary);
         Assert.True(dialog.Add());
-        Assert.EndsWith("; at 4in wide it is wider than the 1in left in Body.", design.Status);
+        Assert.Contains(" The body is now 9.5in wide to hold it. Body 9.5in + margins 0in = 9.5in of a page 8.5in wide: 1in too wide.", design.Status);
         dialog.NoneCommand.Execute(null);
         Assert.Empty(dialog.Chosen);
 

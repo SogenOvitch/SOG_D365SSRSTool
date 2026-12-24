@@ -114,7 +114,13 @@ public sealed partial class DesignViewModel
         if (row.Set is { } set) return set(value ?? string.Empty);
         List<RdlChange> changes = row.Targets.Select(target => RdlChange.SetProperty(target, row.Path!, value)).OfType<RdlChange>().ToList();
         if (changes.Count == 0) return null;
-        Do(new DesignEdit($"{name} of {SelectionTitle()}", changes));
+        string title = $"{name} of {SelectionTitle()}";
+        if (_selection.Count > 0 && row.Path is "Top" or "Left" or "Width" or "Height")
+        {
+            DoPlaced(row.Targets, title, changes);
+            return null;
+        }
+        Do(new DesignEdit(title, changes));
         if (SelectedPart is not null) Status += FitNote();
         return null;
     }
@@ -233,7 +239,8 @@ public sealed partial class DesignViewModel
     /// <summary>
     /// Moves and resizes an item placed on its own (not in a tablix cell), by deltas in inches from its Top, Left,
     /// Width and Height: one undo step. Each value changed is snapped to <see cref="Snap"/> and written in the unit the
-    /// item already uses (inches for a missing one). A line is only moved. Returns why it was refused, or null.
+    /// item already uses (inches for a missing one). A line is only moved. A band the item reaches past grows to hold it.
+    /// Returns why it was refused, or null.
     /// </summary>
     public string? Place(RdlReportItem item, double left, double top, double width = 0, double height = 0) =>
         Place([item], left, top, width, height);
@@ -259,7 +266,7 @@ public sealed partial class DesignViewModel
         if (changes.Count == 0) return null;
 
         string what = items.Count == 1 ? items[0].Name : $"{items.Count} items";
-        DoPlaced(boxes, $"{(width != 0 || height != 0 ? "Size" : "Position")} of {what}", changes);
+        DoPlaced(Elements(boxes), $"{(width != 0 || height != 0 ? "Size" : "Position")} of {what}", changes);
         return null;
     }
 
@@ -280,19 +287,16 @@ public sealed partial class DesignViewModel
         return changes.OfType<RdlChange>();
     }
 
-    // One undo step for the boxes placed; the status bar then says when one reaches past its band.
-    private void DoPlaced(IReadOnlyList<LayoutBox> boxes, string title, List<RdlChange> changes)
+    // One undo step for items moved or sized and the bands that grow to hold them; the status says the item's change, then what grew.
+    private void DoPlaced(IReadOnlyCollection<XmlElement> items, string title, List<RdlChange> changes)
     {
-        List<(RdlReportItem Item, LayoutRect Before)> before = boxes.Select(b => (b.Item, b.Rect.Normalized)).ToList();
+        RdlChange last = changes[^1];
+        string grown = Grow(changes, items);
         Do(new DesignEdit(title, changes));
-        foreach ((RdlReportItem item, LayoutRect rect) in before)
-        {
-            if (Layout?.Find(item) is not { } moved || Layout.Bands.FirstOrDefault(b => b.Rect.Contains(rect.X + rect.Width / 2, rect.Y + rect.Height / 2)) is not { } band
-                || Inside(moved.Rect.Normalized, band.Rect)) continue;
-            Status += $" {(boxes.Count == 1 ? "It" : item.Name)} now reaches past {band.Title}: the band grows (Body) or clips it (page header and footer).";
-            break;
-        }
+        Status = $"{title}: {Describe(last)}.{grown}";
     }
+
+    private static List<XmlElement> Elements(IEnumerable<LayoutBox> boxes) => [.. boxes.Select(b => b.Item.Element)];
 
     private static bool Inside(LayoutRect rect, LayoutRect band) =>
         rect.X >= band.X - 1e-6 && rect.Y >= band.Y - 1e-6 && rect.Right <= band.Right + 1e-6 && rect.Bottom <= band.Bottom + 1e-6;

@@ -60,11 +60,12 @@ public sealed partial class DesignViewModel
     /// <summary>
     /// Pastes the items of clipboard text (<see cref="CopySelection"/>), one undo step, then selects them. At a point
     /// (the design's menu): their top left there, in the rectangle there, else the band. Without one (Ctrl+V): into the
-    /// rectangle selected, else beside the item selected (in its container), else where they were copied from when that is
-    /// this design, else the body; at their place there, <see cref="PasteOffset"/> further down and right while an item
-    /// pasted or copied sits where the first would land. Onto a tablix cell's item (the point, or the item selected), one
-    /// item takes its place. Refused when the items read a dataset, parameter, image or item the report has not, or would
-    /// put a data region where SSRS takes none. Returns why it was refused, or null.
+    /// rectangle selected, else beside the item selected (in its container), else the band selected, else where they were
+    /// copied from when that is this design, else the body; at the place they had (in another container, moved up and left
+    /// as far as it takes to fit), <see cref="PasteOffset"/> further down and right while an item pasted or copied sits
+    /// where the first would land. A band they reach past grows to hold them. Onto a tablix cell's item (the point, or the
+    /// item selected), one item takes its place. Refused when the items read a dataset, parameter, image or item the report
+    /// has not, or would put a data region where SSRS takes none. Returns why it was refused, or null.
     /// </summary>
     public string? Paste(string? text, double? x = null, double? y = null)
     {
@@ -107,6 +108,7 @@ public sealed partial class DesignViewModel
             changes.Add(AddTo(document, place.Container, element));
         }
 
+        string grown = Grow(changes, elements);
         List<string> names = elements.Select(e => e.GetAttribute("Name")).ToList();
         Do(new DesignEdit(names.Count == 1 ? $"{names[0]} pasted" : $"{names.Count} items pasted", changes));
         var pasted = elements.ToHashSet();
@@ -116,7 +118,7 @@ public sealed partial class DesignViewModel
         string more = renames.Count > 6 ? $" and {renames.Count - 6} more" : string.Empty;
         Status = $"Pasted {string.Join(", ", names)} into {place.Where}."
                  + (renames.Count == 0 ? string.Empty : $" Named anew: {string.Join(", ", renames.Take(6))}{more}.")
-                 + PastBand();
+                 + grown;
         return null;
     }
 
@@ -157,25 +159,36 @@ public sealed partial class DesignViewModel
         return PlaceAt(document, layout, band, hit, x, y, out refusal);
     }
 
-    // Where Ctrl+V puts the items: the rectangle selected, the container of the item selected, where they came from in
-    // this design, else the body; their top left where it was in the container they came from.
+    // Where Ctrl+V puts the items: the rectangle selected, the container of the item selected, the band selected, where
+    // they came from in this design, else the body; their top left where it was in the container they came from. In
+    // another container they are moved up and left, as far as it takes to fit: a body item's place is far below a header.
     private DropPlace? PasteTarget(RdlDocument document, DesignLayout layout, ReportItemsClip clip, out string? refusal)
     {
         refusal = null;
-        double left = Math.Max(0, clip.Left), top = Math.Max(0, clip.Top);
-        if (_selection is [{ Kind: "Rectangle" } rectangle])
-            return PlaceIn(document, layout, rectangle.Element, left, top);
-        if (SelectedItem is { } item)
-        {
-            if (item.Element.ParentNode?.ParentNode is XmlElement container && PlaceIn(document, layout, container, left, top) is { } beside) return beside;
-        }
         XmlElement? source = clip.Source != SourceName ? null
             : clip.Container.StartsWith("Rectangle:", StringComparison.Ordinal)
                 ? document.FindItem(clip.Container["Rectangle:".Length..]) is { Kind: "Rectangle" } from ? from.Element : null
                 : Enum.TryParse(clip.Container, out RdlArea area) ? BandElement(area) : null;
-        XmlElement? target = source ?? BandElement(RdlArea.Body);
-        if (target is not null && PlaceIn(document, layout, target, left, top) is { } place) return place;
-        return FailPlace("This design has no body to paste into.", out refusal);
+        DropPlace? In(XmlElement container)
+        {
+            DropPlace? place = PlaceIn(document, layout, container, Math.Max(0, clip.Left), Math.Max(0, clip.Top));
+            if (place is null || container == source) return place;
+            (double width, double height) = SizeOf(clip);
+            static double Fitting(double at, double size, double room) => Math.Min(at, Math.Max(0, Math.Floor((room - size) / Snap) * Snap));
+            return place with { Left = Fitting(place.Left, width, place.Origin.Width), Top = Fitting(place.Top, height, place.Origin.Height) };
+        }
+
+        if (_selection is [{ Kind: "Rectangle" } rectangle]) return In(rectangle.Element);
+        if (SelectedItem?.Element.ParentNode?.ParentNode is XmlElement container && In(container) is { } beside) return beside;
+        XmlElement? target = SelectedPart is null or DesignPart.Page ? source ?? BandElement(RdlArea.Body) : TargetBand;
+        return target is not null && In(target) is { } placed ? placed : FailPlace("This design has no body to paste into.", out refusal);
+    }
+
+    // The room the items of a clip take together, from their top left.
+    private static (double Width, double Height) SizeOf(ReportItemsClip clip)
+    {
+        static double Size(XmlElement item, string name) => RdlSize.TryParse(RdlItems.Child(item, name)?.InnerText ?? "0in", out RdlSize size) ? size.Inches : 0;
+        return (clip.Items.Max(i => i.X + (i.Width ?? Size(i.Element, "Width"))), clip.Items.Max(i => i.Y + (i.Height ?? Size(i.Element, "Height"))));
     }
 
     // A container of the section shown as a place: a rectangle drawn on the design, or a band.
@@ -320,17 +333,6 @@ public sealed partial class DesignViewModel
         else element.InnerText = text;
     }
 
-    // " C now reaches past Body: ..." for the first item selected that reaches past its band; empty when none does.
-    private string PastBand()
-    {
-        foreach (RdlReportItem item in _selection)
-        {
-            if (Layout?.Find(item) is not { } box || Layout.Bands.FirstOrDefault(b => b.Area == item.Area) is not { } band) continue;
-            if (!Inside(box.Rect.Normalized, band.Rect))
-                return $" {item.Name} reaches past {band.Title}: the band grows (Body) or clips it (page header and footer).";
-        }
-        return string.Empty;
-    }
 
     private static string Names(IReadOnlyList<RdlReportItem> items) =>
         items.Count == 1 ? items[0].Name : $"{items.Count} items: {string.Join(", ", items.Select(i => i.Name))}";

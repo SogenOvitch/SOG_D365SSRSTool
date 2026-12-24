@@ -285,7 +285,7 @@ public sealed class DesignEditingTests : IDisposable
     }
 
     [Fact]
-    public async Task Moving_past_the_band_says_so()
+    public async Task Moving_past_the_band_grows_it_in_the_same_undo_step()
     {
         (DesignViewModel design, _) = await OpenAsync();
         RdlReportItem title = design.Document!.FindItem("Title")!;
@@ -293,7 +293,11 @@ public sealed class DesignEditingTests : IDisposable
 
         Assert.Null(design.Place(title, 0, bodyBottom));
 
-        Assert.Contains("reaches past", design.Status);
+        Assert.StartsWith($"Position of Title: \"{design.Document.FindItem("Title")!.Top}\". Body is now ", design.Status, StringComparison.Ordinal);
+        Assert.EndsWith(" high to hold it.", design.Status, StringComparison.Ordinal);
+        Assert.Equal(design.Layout!.Find(design.Document.FindItem("Title")!)!.Rect.Bottom, design.Layout.Bands.Max(b => b.Rect.Bottom), 5);
+        design.Undo();
+        Assert.Equal((bodyBottom, false), (design.Layout!.Bands.Max(b => b.Rect.Bottom), design.HasUnsavedChanges));
     }
 
     // ================= Items added and removed =================

@@ -63,12 +63,13 @@ public sealed partial class DesignViewModel
         try
         {
             string? group = outsideGroup ? NamedGroup(axis) ?? editor.GroupOf(axis, index) : null;
-            IReadOnlyList<RdlChange> changes = editor.Insert(axis, index, after, outsideGroup, out int at, NamedGroup(axis));
+            List<RdlChange> changes = [.. editor.Insert(axis, index, after, outsideGroup, out int at, NamedGroup(axis))];
+            string grown = Grow(changes, [cell.Tablix.Element]);
             Do(new DesignEdit($"{what} {at + 1} inserted in {cell.Tablix.Name}", changes));
             SelectMade(cell, axis, at, asLine: lines is not null);
             Status = $"Inserted {what.ToLowerInvariant()} {at + 1} in {cell.Tablix.Name}" +
                      (group is null ? string.Empty : $", outside the group {group}") +
-                     $": {editor.Created.Count} new textbox{(editor.Created.Count == 1 ? "" : "es")} ({string.Join(", ", editor.Created)}).";
+                     $": {editor.Created.Count} new textbox{(editor.Created.Count == 1 ? "" : "es")} ({string.Join(", ", editor.Created)}).{grown}";
             return null;
         }
         catch (TablixEditException ex)

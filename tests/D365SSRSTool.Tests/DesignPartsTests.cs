@@ -185,6 +185,151 @@ public sealed class DesignPartsTests : IDisposable
     }
 
     [Fact]
+    public async Task An_item_added_goes_into_the_band_selected_which_grows_to_hold_it()
+    {
+        DesignViewModel design = await OpenAsync();
+        design.SelectPart(DesignPart.PageHeader, 0);
+        Assert.StartsWith("SSRS takes no data region or subreport in the page header", design.AddItem("Chart"), StringComparison.Ordinal);
+        Assert.Null(design.AddItem("Textbox"));
+        Assert.Equal(("Textbox1", RdlArea.PageHeader, "0in"), (design.SelectedItem!.Name, design.SelectedItem.Area, design.SelectedItem.Top));
+        Assert.Equal("Added Textbox Textbox1 to Page header.", design.Status);
+        Assert.Equal("1in", Page(design, "PageHeader/Height"));
+
+        // Below the one selected, past the bottom: header and item are one undo step.
+        Assert.Null(design.AddItem("Rectangle"));
+        Assert.Equal(("0.28125in", "1.28125in"), (design.SelectedItem!.Top, Page(design, "PageHeader/Height")));
+        Assert.Equal("Added Rectangle Rectangle1 to Page header. Page header is now 1.28125in high to hold it.", design.Status);
+        design.Undo();
+        Assert.Equal((null, "1in"), (design.Document!.FindItem("Rectangle1"), Page(design, "PageHeader/Height")));
+        design.Redo();
+        Assert.Equal("1.28125in", Page(design, "PageHeader/Height"));
+
+        design.AddBand(DesignPart.PageFooter);                                       // selected once added
+        Assert.Null(design.AddItem("Image"));
+        Assert.Equal(RdlArea.PageFooter, design.SelectedItem!.Area);
+        foreach (DesignPart part in new[] { DesignPart.Page, DesignPart.Body })
+        {
+            design.SelectPart(part, 0);
+            Assert.Null(design.AddItem("Line"));
+            Assert.Equal(RdlArea.Body, design.SelectedItem!.Area);
+        }
+        Assert.Equal("4in", Text(design, "//Body/Height"));
+    }
+
+    [Fact]
+    public async Task The_body_grows_down_and_across_in_the_unit_it_uses_and_never_below_the_item()
+    {
+        // 10.16cm x 16.51cm; the rectangle Box ends at 6.2in, and 3.6666in down.
+        string rdl = Rdl.Replace("<Height>4in</Height></Body><Width>6.5in</Width>", "<Height>10.16cm</Height></Body><Width>16.51cm</Width>")
+            .Replace("<Line Name=\"Rule\">", "<Rectangle Name=\"Box\"><Top>3.3333in</Top><Left>5in</Left><Height>0.3333in</Height><Width>1.2in</Width></Rectangle><Line Name=\"Rule\">");
+        DesignViewModel design = await OpenAsync(rdl);
+        design.SelectedItem = design.Document!.FindItem("Box");
+        Assert.Null(design.AddItem("Image"));                                       // into the rectangle: 1in x 1in, past its bottom and the body's
+        Assert.Equal("Added Image Image1 to Box. Body is now 11.00659cm high to hold it.", design.Status);   // 4.3333in = 11.006582cm
+        Assert.Equal("16.51cm", Text(design, "//ReportSection/Width"));
+
+        design.SelectedItem = design.Document.FindItem("Rule");                       // 4in to 6in across: a rectangle of 2in fits
+        Assert.Null(design.AddItem("Rectangle"));
+        Assert.EndsWith("to Body.", design.Status, StringComparison.Ordinal);
+        design.SelectedItem = design.Document.FindItem("Box");
+        design.Place(design.SelectedItem!, 0.5, 0);
+        Assert.Equal("Position of Box: \"5.5in\". The body is now 17.018cm wide to hold it.", design.Status);   // 6.7in
+        string clip = design.CopySelection()!;
+        design.ClearSelection();                                                      // else into Box
+        Assert.Null(design.Paste(clip));
+        Assert.Contains(" Body is now 11.32409cm high, and the body 17.3355cm wide, to hold it.", design.Status);   // 0.125in past Box and its image: 4.4583in, 6.825in
+        Assert.True(design.Layout!.Find(design.SelectedItem!)!.Rect.Bottom <= design.Layout.Bands.Single(b => b.Area == RdlArea.Body).Rect.Bottom);
+    }
+
+    [Fact]
+    public async Task A_band_grows_with_the_items_moved_sized_or_typed_past_it()
+    {
+        DesignViewModel design = await OpenAsync();
+        RdlReportItem Logo() => design.Document!.FindItem("Logo")!;
+        List<string?> Sizes() => [Page(design, "PageHeader/Height"), Text(design, "//Body/Height"), Text(design, "//ReportSection/Width")];
+
+        design.SelectedItem = Logo();
+        Assert.Null(design.Place(Logo(), 0, 0.875));                                  // dragged: 0.25in high, in a header of 1in
+        Assert.Equal("Position of Logo: \"0.875in\". Page header is now 1.125in high to hold it.", design.Status);
+        Assert.Null(design.Place(Logo(), 0, 0, 0, 0.25));                             // sized
+        Assert.Equal("Size of Logo: \"0.5in\". Page header is now 1.375in high to hold it.", design.Status);
+        Assert.Null(design.EditProperty(Row(design, "Top"), "1in"));                  // typed
+        Assert.Equal("Top of Logo: \"1in\". Page header is now 1.5in high to hold it.", design.Status);
+        Assert.Null(design.Place(Logo(), 0, -1));                                     // back up: the header stays as it is
+        Assert.Equal("Position of Logo: \"0in\".", design.Status);
+        Assert.Equal(["1.5in", "4in", "6.5in"], Sizes());
+        for (int i = 0; i < 4; i++) design.Undo();
+        Assert.Equal((false, "1in"), (design.HasUnsavedChanges, Page(design, "PageHeader/Height")));
+
+        // Items of two bands together: each band holds its own.
+        design.SelectedItem = Logo();
+        design.Select(design.Document!.FindItem("Note")!, ItemSelection.Toggle);
+        Assert.Null(design.Place(design.SelectedItems, 6, 1));
+        Assert.StartsWith("Position of 2 items: \"4.25in\". Page header is now 1.25in high, and Body 4.5in high, and the body 7in wide, to hold them.", design.Status, StringComparison.Ordinal);
+        Assert.Equal(["1.25in", "4.5in", "7in"], Sizes());
+        design.Undo();
+        Assert.Equal(["1in", "4in", "6.5in"], Sizes());
+
+        // Aligned with one further down.
+        Assert.Null(design.Place(Logo(), 0, 0, 0, 0.5));
+        design.SelectPart(DesignPart.PageHeader, 0);
+        Assert.Null(design.AddItem("Rectangle"));                                     // 1in high, over Logo
+        Assert.Null(design.Place(design.SelectedItem!, 2, 0.5));
+        design.SelectedItem = Logo();
+        design.Select(design.Document.FindItem("Rectangle1")!, ItemSelection.Toggle);
+        Assert.Null(design.Arrange(Arrangement.SameHeight));
+        Assert.Null(design.Arrange(Arrangement.AlignTops));
+        Assert.Equal(("0.5in", "1in", "1.5in"), (Logo().Top, Logo().Height, Page(design, "PageHeader/Height")));
+    }
+
+    [Fact]
+    public async Task The_body_grows_with_a_table_that_gets_wider_or_higher()
+    {
+        // A table of 4.5in x 0.65in in a body just as large.
+        string rdl = TestRdl.Report2016(TestRdl.DataSet("Lines", "Id", "Name", "Amount", "Notes"), TestRdl.LinesTable());
+        DesignViewModel design = await OpenAsync(rdl);
+        LayoutRect table = design.Layout!.Find(design.Document!.FindItem("Lines")!)!.Rect;
+        LayoutRect Body() => design.Layout!.Bands.Single(b => b.Area == RdlArea.Body).Rect;
+        void Holds()
+        {
+            LayoutRect lines = design.Layout!.Find(design.Document!.FindItem("Lines")!)!.Rect;
+            Assert.True(lines.Right <= Body().Right + 1e-6 && lines.Bottom <= Body().Bottom + 1e-6, design.Status);
+        }
+        design.SizePart(DesignPart.Body, table.Right - Body().Right, table.Bottom - Body().Bottom);
+        double width = Body().Width;
+
+        Assert.Null(design.SizeTablixBand(design.Document.FindItem("Lines")!, TablixAxis.Column, 1, 0.5));
+        Assert.EndsWith("The body is now " + Text(design, "//ReportSection/Width") + " wide to hold it.", design.Status, StringComparison.Ordinal);
+        Holds();
+        design.SelectedItem = design.Document.FindItem("D1");
+        Assert.Null(design.InsertTablixRow(below: true));
+        Assert.EndsWith(" high to hold it.", design.Status, StringComparison.Ordinal);
+        Holds();
+        Assert.Null(design.InsertTablixColumn(right: true));
+        Assert.EndsWith(" wide to hold it.", design.Status, StringComparison.Ordinal);
+        Holds();
+        for (int i = 0; i < 3; i++) design.Undo();
+        Assert.Equal(width, Body().Width);
+    }
+
+    [Fact]
+    public async Task A_paste_goes_into_the_band_selected_moved_up_to_fit()
+    {
+        DesignViewModel design = await OpenAsync();
+        design.SelectedItem = design.Document!.FindItem("Note");                      // 3.25in down the body
+        string clip = design.CopySelection()!;
+        design.SelectPart(DesignPart.PageHeader, 0);
+        Assert.Null(design.Paste(clip));
+        Assert.Equal((RdlArea.PageHeader, "0.75in", "0in"), (design.SelectedItem!.Area, design.SelectedItem.Top, design.SelectedItem.Left));
+        Assert.Equal("1in", Page(design, "PageHeader/Height"));
+
+        design.ClearSelection();
+        Assert.Null(design.Paste(clip));                                              // nothing selected: where it came from
+        Assert.Equal((RdlArea.Body, "3.375in"), (design.SelectedItem!.Area, design.SelectedItem.Top));
+        Assert.Equal("4in", Text(design, "//Body/Height"));
+    }
+
+    [Fact]
     public async Task A_page_footer_is_added_and_the_header_removed_with_its_items()
     {
         DesignViewModel design = await OpenAsync();

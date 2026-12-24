@@ -196,7 +196,7 @@
                         <ComboBox x:Name="AddItemBox" ItemsSource="{x:Static vm:DesignViewModel.AddableKinds}" Width="96" Margin="0,0,4,0"
                                   SelectionChanged="AddItem_SelectionChanged" IsEnabled="{Binding Document, Converter={StaticResource NotNullToBool}}"
                                   MaxDropDownHeight="420"
-                                  ToolTip="Add an item: into the selected rectangle, in place of the selected cell's textbox, just below the selected item, or at the top of the body. Those that show data ask for it first." />
+                                  ToolTip="Add an item: into the selected rectangle, in place of the selected cell's textbox, just below the selected item, or at the top of the selected page header or footer, else of the body. Those that show data ask for it first." />
                         <Button Content="Remove" Click="RemoveItem_Click" Margin="0,0,8,0"
                                 IsEnabled="{Binding CanRemoveSelection}"
                                 ToolTip="Remove the items, or the tablix rows or columns, selected (Delete on the design). Undo brings them back." />

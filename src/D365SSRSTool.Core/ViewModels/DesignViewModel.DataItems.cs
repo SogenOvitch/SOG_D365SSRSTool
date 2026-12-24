@@ -164,12 +164,12 @@ public sealed partial class DesignViewModel
                 Parameters = parameters,
             }),
         };
-        AddMade(document, target, element);
+        string grown = AddMade(document, target, element);
 
         string shows = kind.IsSubreport ? $"{given[ItemInput.Report]}.{given[ItemInput.Design]}"
             : kind.Name == "List" ? $"{dataSet}, {(given[ItemInput.GroupBy].Length == 0 ? "once for each row" : "once for each " + given[ItemInput.GroupBy])}"
             : $"{given[ItemInput.Value]} of {dataSet}";
-        Status = $"Added {kind.Name} {name} to {target.Place.Where}{InPlaceOf(target)}: {shows}.{notPassed}{(target.Replaced is null ? PastBand() : string.Empty)}";
+        Status = $"Added {kind.Name} {name} to {target.Place.Where}{InPlaceOf(target)}: {shows}.{notPassed}{grown}";
         return null;
 
         // table1's groups in D365's reports: table1_Details_Group, table1_Item.

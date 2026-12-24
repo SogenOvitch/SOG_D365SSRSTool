@@ -69,9 +69,10 @@ public sealed partial class DesignViewModel
             Status = $"{what} {index + 1} of {tablix.Name}: nothing to change.";
             return null;
         }
+        string grown = Grow(changes, [tablix.Element]);
         Do(new DesignEdit($"{what} {index + 1} of {tablix.Name}", changes));
         TablixSizes(tablix, axis, out IReadOnlyList<XmlElement> sizes);
-        Status = $"{(axis == TablixAxis.Row ? "Row" : "Column")} {index + 1} of {tablix.Name} is now {sizes[index].InnerText.Trim()} {(axis == TablixAxis.Row ? "high" : "wide")}.";
+        Status = $"{(axis == TablixAxis.Row ? "Row" : "Column")} {index + 1} of {tablix.Name} is now {sizes[index].InnerText.Trim()} {(axis == TablixAxis.Row ? "high" : "wide")}.{grown}";
         return null;
     }
 

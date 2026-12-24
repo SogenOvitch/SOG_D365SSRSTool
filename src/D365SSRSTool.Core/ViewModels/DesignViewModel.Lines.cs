@@ -221,7 +221,7 @@ public sealed partial class DesignViewModel
         if (RdlItems.Child(lines.Tablix.Element, own) is { } total && RdlSize.TryParse(total.InnerText.Trim(), out RdlSize totalSize)
             && RdlChange.SetText(total, Format(Math.Max(0, totalSize.Inches + grown), totalSize.Unit)) is { } totalChange)
             changes.Insert(0, totalChange);
-        Do(new DesignEdit($"{own} of {lines.Title}", changes));
+        DoPlaced([lines.Tablix.Element], $"{own} of {lines.Title}", changes);
         return null;
     }
 

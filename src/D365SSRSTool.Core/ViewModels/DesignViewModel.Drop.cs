@@ -62,7 +62,7 @@ public sealed partial class DesignViewModel
         RdlDocument document = Document!;
 
         var changes = new List<RdlChange>();
-        string select;
+        string select, grown = string.Empty;
         if (plan.Run is { } run)
         {
             if (RdlChange.SetProperty(run.Element, "Value", plan.Expression) is { } change) changes.Add(change);
@@ -74,6 +74,7 @@ public sealed partial class DesignViewModel
                                          Format(plan.Top, "in"), Format(plan.Left, "in"));
             element.SelectSingleNode(".//*[local-name()='TextRun']/*[local-name()='Value']")!.InnerText = plan.Expression;
             changes.Add(AddTo(document, plan.Container, element));
+            grown = Grow(changes, [element]);
             select = plan.Name!;
         }
         if (plan.HeaderRun is { } header && RdlChange.SetProperty(header.Element, "Value", plan.HeaderText!) is { } headerChange)
@@ -88,7 +89,7 @@ public sealed partial class DesignViewModel
         SelectedItem = Document?.FindItem(select);
         Status = plan.Run is not null
             ? $"{select} now shows {plan.Expression}" + (plan.HeaderName is null ? "." : $"; its header {plan.HeaderName} reads \"{plan.HeaderText}\".")
-            : $"Added Textbox {select} to {plan.Where}: {plan.Expression}.";
+            : $"Added Textbox {select} to {plan.Where}: {plan.Expression}.{grown}";
         return null;
     }
 

@@ -72,9 +72,10 @@ public sealed partial class DesignViewModel
             Set(drop.ValueRow, drop.Expression);
             if (drop.HeaderRow is { } headerRow) Set(headerRow, drop.Header);
 
+            string grown = Grow(changes, [drop.Tablix.Element]);
             Do(new DesignEdit($"{node.Name} dropped as column {at + 1} of {name}", changes));
             SelectedItem = CellItem(name, drop.ValueRow, at);
-            Status = $"Added column {at + 1} to {name}: {drop.Expression}" + (drop.HeaderRow is null ? "." : $", headed {drop.Header}.");
+            Status = $"Added column {at + 1} to {name}: {drop.Expression}" + (drop.HeaderRow is null ? "." : $", headed {drop.Header}.") + grown;
             return null;
         }
         catch (TablixEditException ex)

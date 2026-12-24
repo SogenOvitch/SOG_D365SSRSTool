@@ -198,8 +198,10 @@ field or a parameter highlights in green the items that use it.
   selects several.
 - The **Properties** panel edits the values that are underlined. With several items selected, it shows what they share and
   changes them all.
-- **Add** puts a new item in the selected rectangle, below the selected item, or at the top of the body. Items that show data ask
-  what they should show first.
+- **Add** puts a new item in the selected rectangle, below the selected item, or at the top of the selected page header or
+  footer, else of the body. Items that show data ask what they should show first.
+- The page header, footer or body grows to hold what is added, moved or sized past its edge, as in Visual Studio. The status
+  bar says so, and whether the body still fits the page. To put an item in another band, cut it, select the band and paste.
 - Drag a field or a parameter from **Report data** onto a textbox, or onto an empty place for a new textbox. Drop a field
   on the edge of a table cell for a new column. Drop a dataset onto the body for a new table.
 - Right-click for the rest: copy and paste, align, same size, even spacing, bring to front, page header and footer.
@@ -241,6 +243,9 @@ Tick **Preview**, and choose what to render with in **Data**:
 
 The preview follows the design: every edit is rendered, saved or not. **Save PDF...** keeps the result, **Import...** and
 **Export...** share a profile with a colleague, and **Notes** lists what the engine reported.
+
+Images at an address (*External*) are fetched from it, with your Windows sign-in if the server asks for one. A server that does
+not answer within 10 seconds is skipped: its images show a red cross.
 
 <details>
 <summary>Format of a profile file</summary>
@@ -382,7 +387,8 @@ lists them. `probe-deploy` is the only one that changes the report server.
 - **Opening a design in Visual Studio afterwards.** Every kind of item the tool adds has been opened, edited and saved in the
   designers of Visual Studio 2022 and 2026. Two things to know: an RDL 2010 design is first converted, on a question of the
   designer, as Microsoft's own are; and a page header or footer has to be as high as its items, or the designer moves the
-  body's items to a negative position, and the report no longer renders.
+  body's items to a negative position, and the report no longer renders. The tool sees to it, except when you type a smaller
+  **Height** for the band itself, or for a band already too low when the report was opened: drag its edge past its items.
 
 ## Troubleshooting
 

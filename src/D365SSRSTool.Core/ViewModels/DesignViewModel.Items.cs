@@ -17,8 +17,8 @@ public sealed partial class DesignViewModel
     /// <summary>
     /// Adds a report item of <paramref name="kind"/> (<see cref="AddableKinds"/>): into the selected rectangle, in place of
     /// the selected textbox of a tablix cell, else beside the selected item (just below it; the tablix of a selected group,
-    /// row or column), else at the top left of the first section's body (what shows data goes below what is there: it
-    /// would cover it). Named <c>Kind1</c>, <c>Kind2</c>... after the
+    /// row or column), else at the top left of the band selected, or of the body (what shows data goes below what is there:
+    /// it would cover it). A band the item reaches past grows to hold it. Named <c>Kind1</c>, <c>Kind2</c>... after the
     /// names the report already uses, then selected. A kind that shows data, or another report, asks for it first
     /// (<see cref="ItemRequested"/>, <see cref="TableRequested"/>). Returns why it was refused, or null.
     /// </summary>
@@ -31,9 +31,9 @@ public sealed partial class DesignViewModel
 
         string name = UniqueName(document, adding.Stem);
         bool inCell = target.Replaced is not null;
-        AddMade(document, target, RdlItems.New(document.Xml, target.Place.Container.NamespaceURI, adding.Name, name,
-                                               inCell ? null : Format(target.Place.Top, "in"), inCell ? null : Format(target.Place.Left, "in")));
-        Status = $"Added {adding.Name} {name} to {target.Place.Where}{InPlaceOf(target)}.";
+        string grown = AddMade(document, target, RdlItems.New(document.Xml, target.Place.Container.NamespaceURI, adding.Name, name,
+                                                              inCell ? null : Format(target.Place.Top, "in"), inCell ? null : Format(target.Place.Left, "in")));
+        Status = $"Added {adding.Name} {name} to {target.Place.Where}{InPlaceOf(target)}.{grown}";
         return null;
     }
 
@@ -69,7 +69,7 @@ public sealed partial class DesignViewModel
                     place = PlaceIn(document, layout, parent, left.Inches, Math.Ceiling((top.Inches + Math.Abs(height.Inches) + Snap) / Snap) * Snap);
                 }
             }
-            if (Layout is { } drawn && Section?.Body is { } body) place ??= TopOf(document, drawn, body, kind);
+            if (Layout is { } drawn && TargetBand is { } band) place ??= TopOf(document, drawn, band, kind);
             if (place is null) return FailTarget("This design has no body to add to.", out refusal);
             target = new AddTarget(place, null);
         }
@@ -123,14 +123,17 @@ public sealed partial class DesignViewModel
     private static RdlArea AreaOf(DropPlace place) =>
         place.Scope?.Area ?? (Enum.TryParse(place.Container.LocalName, out RdlArea area) ? area : RdlArea.Body);
 
-    // Puts a new item where it was to go, one undo step, and selects it.
-    private void AddMade(RdlDocument document, AddTarget target, XmlElement element)
+    // Puts a new item where it was to go, its band grown to hold it, one undo step, and selects it. Returns what grew, for the status.
+    private string AddMade(RdlDocument document, AddTarget target, XmlElement element)
     {
         string name = element.GetAttribute("Name");
-        Do(new DesignEdit($"{name} added", target.Replaced is { } replaced
+        List<RdlChange> changes = target.Replaced is { } replaced
             ? [RdlChange.InsertElement(replaced.Element, element, after: true), RdlChange.RemoveElement(replaced.Element)]
-            : [AddTo(document, target.Place.Container, element)]));
+            : [AddTo(document, target.Place.Container, element)];
+        string grown = target.Replaced is null ? Grow(changes, [element]) : string.Empty;       // in a cell, it is as large as the cell
+        Do(new DesignEdit($"{name} added", changes));
         SelectedItem = Document?.FindItem(name);
+        return grown;
     }
 
     private static string InPlaceOf(AddTarget target) => target.Replaced is null ? string.Empty : ", in its place (Undo brings it back)";

@@ -185,8 +185,51 @@ public sealed partial class DesignViewModel
     }
 
     // " The body is now 0.3in too wide for the page." after an edit of the page setup or a band, when it is.
-    private string FitNote() =>
-        Layout?.Fit is { Fits: false } fit ? $" {fit.Describe()} A page then spills across." : string.Empty;
+    private string FitNote() => FitNote(Layout?.Fit);
+
+    private static string FitNote(PageFit? fit) => fit is { Fits: false } ? $" {fit.Describe()} A page then spills across." : string.Empty;
+
+    // The band new items go to with no item selected: the one selected, else the body.
+    private XmlElement? TargetBand =>
+        Section is { } section ? PartElement(section, SelectedPart is { } part && part != DesignPart.Page ? part : DesignPart.Body) : null;
+
+    /// <summary>
+    /// The bands of items just added, moved or sized made as high as they reach, and the body as wide: their changes join
+    /// those of the edit, for one undo step. Visual Studio sizes them so at its next edit; when it is the page header, it
+    /// also moves the body's items up by as much, to a negative Top the renderer refuses. Returns what to say after the
+    /// edit's status; empty when everything fits.
+    /// </summary>
+    private string Grow(List<RdlChange> changes, IReadOnlyCollection<XmlElement> items)
+    {
+        if (Section is not { } section) return string.Empty;
+        DesignLayout layout = DesignLayout.Build(section);
+        List<LayoutBox> boxes = [.. layout.Boxes.Where(b => items.Any(i => IsUnder(b.Item.Element, i)))];
+        if (boxes.Count == 0) return string.Empty;
+
+        string? Enlarge(XmlElement owner, string name, double current, double needed)
+        {
+            if (needed <= current + 1e-6) return null;
+            RdlSize.TryParse(RdlItems.Child(owner, name)?.InnerText ?? "0in", out RdlSize size);
+            string text = SizeText.Format(needed, size.Unit, up: true);
+            if (RdlChange.SetProperty(owner, name, text) is { } change) changes.Add(change);
+            return text;
+        }
+        var grown = new List<(string What, string Size)>();
+        foreach (LayoutBand band in layout.Bands)
+        {
+            List<LayoutBox> held = [.. boxes.Where(b => b.Item.Area == band.Area)];
+            if (held.Count > 0 && BandElement(band.Area) is { } element
+                && Enlarge(element, "Height", band.Rect.Height, held.Max(b => b.Rect.Normalized.Bottom) - band.Rect.Y) is { } height)
+                grown.Add((band.Title, $"{height} high"));
+        }
+        string? width = Enlarge(section.Element, "Width", layout.Width, boxes.Max(b => b.Rect.Normalized.Right));
+        if (width is not null) grown.Add((grown.Count == 0 ? "The body" : "the body", $"{width} wide"));
+        if (grown.Count == 0) return string.Empty;
+
+        string note = $" {grown[0].What} is now {grown[0].Size}" + string.Concat(grown.Skip(1).Select(g => $", and {g.What} {g.Size}"))
+                      + (grown.Count > 1 ? "," : "") + (items.Count == 1 ? " to hold it." : " to hold them.");
+        return width is null ? note : note + FitNote(PageFit.Of(section));
+    }
 
     /// <summary>
     /// Grows or shrinks a band by a height in inches, and the body (the section) by a width: snapped to <see cref="Snap"/>,

@@ -74,12 +74,16 @@ public sealed partial class DesignViewModel
 
         var spec = new TableSpec(name, draft.DataSet, columns, place.Top, place.Left, DominantLook(document));
         XmlElement tablix = TableBuilder.Build(document.Xml, place.Container.NamespaceURI, spec);
-        Do(new DesignEdit($"Table {name} added", [AddTo(document, place.Container, tablix)]));
+        List<RdlChange> changes = [AddTo(document, place.Container, tablix)];
+        string grown = Grow(changes, [tablix]);
+        Do(new DesignEdit($"Table {name} added", changes));
         SelectedItem = Document?.FindItem(name);
 
+        // The body grows to hold it, a rectangle does not.
         double width = TableBuilder.Size(columns.Count).Width, room = Math.Max(0, place.Origin.Width - place.Left);
-        string wider = width > room + 1e-9 ? $"; at {Format(width, "in")} wide it is wider than the {Format(room, "in")} left in {place.Where}" : string.Empty;
-        Status = $"Added the table {name} on {draft.DataSet} to {place.Where}: {columns.Count} column{(columns.Count == 1 ? "" : "s")} ({string.Join(", ", fields)}){wider}.";
+        string wider = place.Scope is not null && width > room + 1e-9
+            ? $"; at {Format(width, "in")} wide it is wider than the {Format(room, "in")} left in {place.Where}" : string.Empty;
+        Status = $"Added the table {name} on {draft.DataSet} to {place.Where}: {columns.Count} column{(columns.Count == 1 ? "" : "s")} ({string.Join(", ", fields)}){wider}.{grown}";
         return null;
     }
 
