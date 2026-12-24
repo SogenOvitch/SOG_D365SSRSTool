@@ -44,5 +44,11 @@ namespace D365SSRSTool.Contracts
 
         [DataMember(Order = 8, EmitDefaultValue = false)]
         public ParameterResponse ParameterEdit { get; set; }
+
+        [DataMember(Order = 9, EmitDefaultValue = false)]
+        public CreateReportResponse Creation { get; set; }
+
+        [DataMember(Order = 10, EmitDefaultValue = false)]
+        public SourcesResponse Sources { get; set; }
     }
 }

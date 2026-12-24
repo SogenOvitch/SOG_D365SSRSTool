@@ -189,8 +189,8 @@ public sealed partial class DesignViewModel
     }
 
     /// <summary>
-    /// Why the report items about to be removed cannot be: an expression outside them reads one (<c>ReportItems!Name</c>);
-    /// null when none does.
+    /// Why the report items about to be removed cannot be: an expression outside them reads one (<c>ReportItems!Name</c>), or
+    /// something else is toggled by it, repeats with it...; null when nothing does.
     /// </summary>
     private static string? ReadElsewhere(RdlDocument document, IReadOnlyList<XmlElement> items)
     {
@@ -202,6 +202,8 @@ public sealed partial class DesignViewModel
             var reference = new Regex(@"ReportItems\s*!\s*" + Regex.Escape(name) + @"\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (texts.FirstOrDefault(t => reference.IsMatch(t.Value ?? string.Empty)) is { } use)
                 return $"{name} is read by {Describe(use)} (ReportItems!{name}): change that expression first.";
+            if (RdlRenames.Naming(document.Xml, name).FirstOrDefault(e => !items.Any(i => IsUnder(e, i))) is { FirstChild: { } text } naming)
+                return $"{name} is the {naming.LocalName} of {Describe(text)}: change that first.";
         }
         return null;
     }

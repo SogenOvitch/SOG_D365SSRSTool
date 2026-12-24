@@ -86,4 +86,20 @@ public sealed class RdlStyleTests
     {
         Assert.Empty(Item("<Rectangle Name=\"R\"><ReportItems /></Rectangle>").TextRuns);
     }
+
+
+    [Fact]
+    public void The_constants_of_a_property_are_listed_and_any_text_has_none()
+    {
+        Assert.Equal(["General", "Left", "Center", "Right"], RdlStyle.ValuesOf("TextAlign"));
+        Assert.Contains("DashDot", RdlStyle.ValuesOf("BorderStyle"));
+        Assert.Null(RdlStyle.ValuesOf("Color"));
+
+        RdlExpressionProperty Of(string path) => RdlExpressionProperties.Of(Item("<Textbox Name=\"T\"><Paragraphs><Paragraph><TextRuns><TextRun><Value>x</Value><Style /></TextRun></TextRuns><Style /></Paragraph></Paragraphs></Textbox>"))
+            .First(p => p.Path.EndsWith(path, StringComparison.Ordinal));
+        Assert.Equal(["None", "HTML"], Of("MarkupType").Values);
+        Assert.Equal(["true", "false"], Of("Hidden").Values);
+        Assert.Equal(["Top", "Middle", "Bottom"], Of("VerticalAlign").Values);
+        Assert.Null(Of("FontFamily").Values);
+    }
 }

@@ -107,16 +107,15 @@ public sealed partial class DesignViewModel
         {
             if (items.Any(item => IsUnder(reference, item))) continue;
             string owner = reference.SelectSingleNode("ancestor::*[@Name][1]/@Name")?.Value ?? "The report";
-            return $"{owner} sorts interactively within the group {group} ({reference.LocalName}): change its interactive sort first.";
+            return reference.LocalName == "HideDuplicates"
+                ? $"{owner} hides the values repeated within the group {group} (HideDuplicates): change that first."
+                : $"{owner} sorts interactively within the group {group} ({reference.LocalName}): change its interactive sort first.";
         }
         return items.Count == 0 ? null : ReadElsewhere(document, items);
     }
 
-    // The elements naming a group by its name, not in an expression: an interactive sort's scope and target.
-    private static List<XmlElement> NameReferences(RdlDocument document, string group) =>
-        document.Xml.SelectNodes("//*[local-name()='SortExpressionScope' or local-name()='SortTarget']")!.Cast<XmlElement>()
-            .Where(e => e.InnerText.Trim().Equals(group, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+    // The elements naming a group by its name, not in an expression: an interactive sort's scope and target, HideDuplicates.
+    private static List<XmlElement> NameReferences(RdlDocument document, string group) => [.. RdlRenames.Naming(document.Xml, group)];
 
     // The expressions naming a group as a scope: its name as a string literal.
     private IEnumerable<RdlExpressionUse> ScopeUses(string group) =>

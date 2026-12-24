@@ -7,6 +7,7 @@ namespace D365SSRSTool.Contracts
     /// The designer's dataset Restore: fields, dataset parameters and the report parameters bound to them, computed from
     /// the data provider class, the query or the enum. First without <see cref="Save"/>: the changes it would make are
     /// answered and kept by the engine. Then with it: those changes are written into the AxReport file.
+    /// With <see cref="Add"/> or <see cref="Remove"/>: a dataset added, and restored, or taken away, in the same two steps.
     /// </summary>
     [DataContract]
     public sealed class RestoreRequest
@@ -28,5 +29,13 @@ namespace D365SSRSTool.Contracts
         /// </summary>
         [DataMember(Order = 4)]
         public bool Save { get; set; }
+
+        /// <summary>The dataset to add; null: none.</summary>
+        [DataMember(Order = 5, EmitDefaultValue = false)]
+        public NewDataSet Add { get; set; }
+
+        /// <summary>The dataset to take away; null: none.</summary>
+        [DataMember(Order = 6, EmitDefaultValue = false)]
+        public string Remove { get; set; }
     }
 }

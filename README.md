@@ -59,7 +59,9 @@ panel.
   - [Build from the source](#build-from-the-source)
 - [Using the tool](#using-the-tool)
   - [Find a report](#find-a-report)
+  - [Create a report](#create-a-report)
   - [Edit the design](#edit-the-design)
+  - [Text, paragraphs and HTML](#text-paragraphs-and-html)
   - [Tables, groups and totals](#tables-groups-and-totals)
   - [Expressions and labels](#expressions-and-labels)
   - [Preview](#preview)
@@ -79,19 +81,22 @@ panel.
 
 ## Features
 
-- **Report explorer**: every report of the packages folder, filtered by model and by name.
+- **Report explorer**: every report of the packages folder, filtered by model and by name, and **New report** to create one.
 - **Design editor**: move, size, align, copy and paste items, with snap lines and full undo/redo. Page setup, page header
   and footer included.
 - **Everything the toolbox has except the map**: textbox, line, rectangle, image, table, matrix, list, chart, data bar,
   sparkline, gauge, indicator and subreport.
 - **Drag and drop from the report data**: a field onto a cell, a field as a new column, a whole dataset as a table.
-- **Tables**: insert and delete rows and columns, row and column groups, totals, sorting and filters, repeated header rows.
+- **Tables**: insert and delete rows and columns, merge and split cells, row and column groups, totals, sorting and filters,
+  repeated header rows.
+- **Formatted text**: several paragraphs in a textbox, a word in bold or in another colour, and HTML rendered as formatted text.
 - **Images**: from a file, a field of the report or an address, shown in the design and in the preview.
 - **Links to D365 forms**: the drill-through functions, listed with their arguments.
 - **Labels**: shown as their text in the language you pick, and searched from the expression editor.
 - **Preview**: pages rendered by Microsoft's own report engine, with random, typed or captured data. Saved as PDF on
   request.
-- **Datasets**: Restore (rebuild the fields and parameters from the data provider class), as in Visual Studio.
+- **Datasets and parameters**: add and remove them, and Restore (rebuild the fields and parameters from the data provider
+  class), as in Visual Studio.
 - **Careful saves**: only the design you edited is written, checked against the report schema first, and read back after.
 - **Deploy** to the report server of the machine.
 
@@ -100,7 +105,7 @@ panel.
 | To... | You need |
 |---|---|
 | Browse and edit report designs | Windows and access to a packages folder (`PackagesLocalDirectory`) |
-| Preview, save, restore datasets, deploy | A one-box development environment (devbox) with Visual Studio 2022 or later and its Finance & Operations development tools |
+| Preview, save, create a report, change datasets, deploy | A one-box development environment (devbox) with Visual Studio 2022 or later and its Finance & Operations development tools |
 | Deploy | The *SQL Server Reporting Services* service running on that machine, and usually the tool started as administrator |
 | Build the tool | The devbox above, plus the [.NET 10 SDK](https://dotnet.microsoft.com/download) and the .NET Framework 4.8 developer pack (part of Visual Studio's *.NET desktop development* workload) |
 
@@ -194,6 +199,18 @@ Choose a model or type part of a name; the list follows. A report may hold sever
 The **Outline** tab lists the items of the design, and **Report data** its datasets, fields and parameters. Selecting a
 field or a parameter highlights in green the items that use it.
 
+### Create a report
+
+**New report...**, above the list, asks for:
+
+- the **model** it goes into, among those that can be changed, and its **name**;
+- the name of its **design** and its page (A4 or Letter);
+- its first **dataset**, unless you untick it: a data provider class and its table, a query or an enum. Type part of the name
+  and pick one from the list. More datasets can be added later.
+
+The report file is written into the model and opened. Drag the dataset from **Report data** onto the design to start with a
+table. To build the report with its model, add it to a Visual Studio project from the Application Explorer.
+
 ### Edit the design
 
 - Click an item to select it, then drag it, or drag its handles. Ctrl+click, or a rectangle drawn from an empty place,
@@ -207,11 +224,32 @@ field or a parameter highlights in green the items that use it.
   and choose **Image from a file...**.
 - The page header, footer or body grows to hold what is added, moved or sized past its edge, as in Visual Studio. The status
   bar says so, and whether the body still fits the page. To put an item in another band, cut it, select the band and paste.
+- **Name** renames an item, and the expressions that use its name are changed with it. **ToggleItem** lets a click on a textbox
+  show or hide the item. *Keep together*, page breaks, *Can grow* and *Hide duplicates* are there too.
+- Colours, fonts, weights, alignments and number formats are chosen from a list, or typed.
 - Drag a field or a parameter from **Report data** onto a textbox, or onto an empty place for a new textbox. Drop a field
   on the edge of a table cell for a new column. Drop a dataset onto the body for a new table.
 - Right-click for the rest: copy and paste, align, same size, even spacing, bring to front, page header and footer.
 - **Page** in the Outline has the paper size, margins and columns. The dashed line on the design is the page width: it
   turns red when the body no longer fits.
+
+### Text, paragraphs and HTML
+
+A textbox can hold several texts, each with its own font, colour and format. Right-click it, then **Add text**:
+
+- **In this paragraph**: after the text that is there, on the same line;
+- **New paragraph**: on a line of its own;
+- **HTML placeholder**: a text whose value is HTML, shown formatted.
+
+To format one word, edit the text, select the word and choose **Split text**: it becomes a text of its own. The properties panel
+lists every text, with a cross to remove it.
+
+**HTML** is a choice of **MarkupType**, for any text: its value can be typed or come from a field. While you edit it, the list on
+the right has the tags the report server knows: bold, italic, underline, colour and font, links, headings, lists, paragraphs.
+Other tags are ignored, and HTML with a mistake in it is shown as it is typed. Lists, headings and alignment need the HTML to be
+the only text of the textbox.
+
+**Label**, also on each text, is what the design shows in place of a long expression. It does not print.
 
 ### Tables, groups and totals
 
@@ -221,6 +259,7 @@ its cells, and the corner square the table. Drag the edge of a bar to size it.
 Right-click a cell to:
 
 - insert or delete a row or column, inside or outside the group it belongs to;
+- merge the cells selected (Shift+click extends the selection), or split a merged one. Merged cells keep the content of the first;
 - add a group around or beside it, with a header and footer row, or delete one;
 - add a total row or column: numeric columns are summed, with the number format of the field.
 
@@ -312,8 +351,15 @@ Right-click in **Report data**:
 - **Restore...** rebuilds the fields and parameters of a dataset from its data provider class, query or enum, after the X++ code
   changed. The tool lists what would be added, removed or changed, and writes nothing until you accept. It reads a lot of
   metadata: the first one of a session can take a few minutes.
+- **Add dataset...** asks what it reads, then shows the fields and parameters it brings before writing them.
+- **Remove...** (on a dataset) takes the parameters only it used away with it. A dataset that a design or a parameter still
+  uses is not removed: the tool says which one.
 - **Properties of...** (on a parameter) edits its prompt, visibility, default value, and whether it accepts blank, null
   or several values.
+- **Add parameter...** and **Remove...** (on a parameter): a parameter still used by a design or a dataset stays.
+
+These changes are written into the report file at once: they are not part of undo. A **query** is read through D365, as in Visual
+Studio: D365 has to run on the machine. Data provider classes and enums do not need it.
 
 ### Save
 
@@ -416,6 +462,7 @@ lists them. `probe-deploy` is the only one that changes the report server.
 | The preview does not start | Check that `engine\` is beside `D365SSRSTool.exe`, and that Visual Studio with the Finance & Operations tools is installed |
 | The preview stops answering | **Restart engine**, in the preview's toolbar. Your edits are kept |
 | The preview does not know a change made in Visual Studio (a new field type, a label) | **Restart engine**: it reads the metadata again |
+| *It does not answer* when adding or restoring a query dataset | D365 is not running on the machine: start its site (AOSService) in IIS, then try again |
 | *model not customizable* beside Save | It is a Microsoft model: duplicate the report into your own model |
 | Deploy fails | Start the *SQL Server Reporting Services* service, and start the tool as administrator |
 | `SOG_ReportDataCapture` is not found in D365 | Run `iisreset` after installing the model |

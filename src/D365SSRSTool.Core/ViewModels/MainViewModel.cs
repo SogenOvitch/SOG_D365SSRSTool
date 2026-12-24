@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using D365KnowledgeBase.Devbox;
+using D365SSRSTool.Core.Catalog;
 using D365SSRSTool.Core.Preview;
 using WpfKit.Status;
 
@@ -31,6 +33,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Design.DeployReport ??= Preview.DeployAsync;                                                       // the same engine
         Design.RestoreDataSets ??= Preview.RestoreAsync;
         Design.EditReportParameter ??= Preview.EditParameterAsync;
+        Design.FindDataSetSources ??= Preview.FindSourcesAsync;
         Design.ListReports ??= () => Explorer.AllReports;
         explorer.PropertyChanged += OnExplorerChanged;
     }
@@ -46,6 +49,22 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>The opening of the report last selected (for tests and the <c>--capture</c> switch).</summary>
     public Task OpenTask { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The dialog's model for a new report of the packages folder, the model filtered on proposed.</summary>
+    public async Task<NewReportViewModel> CreateNewReportAsync()
+    {
+        string folder = Explorer.PackagesFolder;
+        IReadOnlyList<ModelDescriptor> models = await Task.Run(() => NewReportViewModel.ModelsOf(folder));
+        return new NewReportViewModel(models, Explorer.AllReports, new NewDataSetViewModel(Preview.FindSourcesAsync), Preview.CreateReportAsync, Explorer.ModelFilter ?? Design.Report?.Model);
+    }
+
+    /// <summary>Lists the report created and opens it.</summary>
+    public async Task ShowCreatedAsync(ReportEntry report)
+    {
+        Explorer.Add(report);
+        await OpenTask;
+        if (Design.Report == report) Design.Status = $"Created {report.Name} in {report.Model}. To build it with the model, add it to a Visual Studio project from the AOT.";
+    }
 
     /// <summary>The engine beside the app or in the source tree (<see cref="EngineLocator"/>).</summary>
     private static IPreviewEngine DefaultEngine(string packagesFolder)

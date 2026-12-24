@@ -31,4 +31,10 @@ public interface IPreviewEngine : IDisposable
 
     /// <summary>A report parameter's properties changed, written into the AxReport file with <c>Save</c>.</summary>
     Task<ParameterResponse> EditParameterAsync(ParameterRequest request, IProgress<string>? progress = null, CancellationToken cancellationToken = default);
+
+    /// <summary>A new report made in a model, its file written.</summary>
+    Task<CreateReportResponse> CreateReportAsync(CreateReportRequest request, IProgress<string>? progress = null, CancellationToken cancellationToken = default);
+
+    /// <summary>What a new dataset can read, by part of its name.</summary>
+    Task<SourcesResponse> FindSourcesAsync(SourcesRequest request, CancellationToken cancellationToken = default);
 }

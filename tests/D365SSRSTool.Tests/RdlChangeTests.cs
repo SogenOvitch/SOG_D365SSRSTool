@@ -251,4 +251,24 @@ public sealed class RdlChangeTests
         change.Undo();
         Assert.Equal(read, document.ToText());
     }
+
+
+    [Fact]
+    public void An_item_renamed_has_its_old_name_back_on_undo()
+    {
+        (RdlDocument document, RdlReportItem title) = Open();
+        string read = document.ToText();
+
+        RdlChange change = RdlChange.SetName(title.Element, "Heading");
+
+        Assert.Equal("Heading", document.FindItem("Heading").Name);
+        Assert.Contains("<Textbox Name=\"Heading\">", document.ToText());
+        change.Undo();
+        Assert.Equal(read, document.ToText());
+        change.Redo();
+        Assert.NotNull(document.FindItem("Heading"));
+        Assert.Null(RdlChange.SetName(title.Element, "Heading"));                                   // nothing to change
+        Assert.Throws<ArgumentException>(() => RdlChange.SetName(title.Element, string.Empty));
+        Assert.Throws<InvalidOperationException>(() => RdlChange.SetName((XmlElement)title.Element.FirstChild!.NextSibling!, "X"));   // Paragraphs has no name
+    }
 }

@@ -11,7 +11,7 @@ namespace D365SSRSTool.Engine.Reports
     /// <summary>
     /// What a dataset Restore changed in a report element: each field, dataset parameter and report parameter added,
     /// removed or changed, its properties compared one by one (read by reflection, so a property the metadata gains
-    /// later is compared too).
+    /// later is compared too). A dataset added is listed with what it brings, one taken away in one line.
     /// </summary>
     internal static class RestoreDiff
     {
@@ -22,6 +22,16 @@ namespace D365SSRSTool.Engine.Reports
             {
                 AxReportDataSet old = before.DataSets.FirstOrDefault(d => Same(d.Name, dataSet));
                 AxReportDataSet now = after.DataSets.FirstOrDefault(d => Same(d.Name, dataSet));
+                if (old is null || now is null)
+                {
+                    AxReportDataSet one = old ?? now;
+                    changes.Add(new RestoreChange
+                    {
+                        Area = RestoreChange.DataSetArea, DataSet = dataSet, Name = one.Name, Change = old is null ? RestoreChange.Added : RestoreChange.Removed,
+                        Details = Join(one.Query, $"{one.Fields.Count} fields", $"{one.Parameters.Count} parameters"),
+                    });
+                    if (now is null) continue;
+                }
                 Compare(changes, RestoreChange.FieldArea, dataSet,
                         old?.Fields.Cast<AxReportDataSetField>().ToList(), now?.Fields.Cast<AxReportDataSetField>().ToList(), f => f.Name,
                         f => Join(f.DataType, f.Alias is null || Same(f.Alias, f.Name) ? null : "alias " + f.Alias));
@@ -112,7 +122,8 @@ namespace D365SSRSTool.Engine.Reports
 
         private static bool IsSimple(Type type) => type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal);
 
-        private static string Value(Dictionary<string, string> properties, string name) => properties.TryGetValue(name, out string value) ? value : null;
+        private static string Value(Dictionary<string, string> properties, string name) =>
+            properties.TryGetValue(name, out string value) && value.Length > 0 ? value : null;   // an empty text and none are the same
 
         private static IEnumerable<string> Names(IEnumerable<string> before, IEnumerable<string> after) =>
             before.Concat(after).Where(n => n != null).Distinct(StringComparer.OrdinalIgnoreCase);

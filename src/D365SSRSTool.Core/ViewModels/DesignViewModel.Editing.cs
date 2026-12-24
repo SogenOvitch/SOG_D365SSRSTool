@@ -62,7 +62,7 @@ public sealed partial class DesignViewModel
 
     /// <summary>The text of <see cref="SelectedExpression"/> being edited; Apply sets it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDraftChanged))]
+    [NotifyPropertyChangedFor(nameof(IsDraftChanged), nameof(CanSplitText))]
     public partial string ExpressionDraft { get; set; } = string.Empty;
 
     public bool IsDraftChanged => SelectedSlot is { } slot
@@ -103,7 +103,9 @@ public sealed partial class DesignViewModel
             if (size.Value < 0) return Refuse($"{name}: a size cannot be negative.");
             if (SelectedPart is { } sized && TooSmallFor(sized, name, size) is { } tooSmall) return Refuse(tooSmall);
         }
-        if (value is not null && row.Choices is { } choices)
+        if (value is not null && row.IsColor && !RdlExpression.IsExpression(value) && !StyleSuggestions.IsColor(value))
+            return Refuse($"{name}: \"{value}\" is not a color (a name such as SteelBlue, #RRGGBB, or #AARRGGBB for a transparent one).");
+        if (value is not null && row.Choices is { } choices && !(row.AllowsExpression && RdlExpression.IsExpression(value)))
         {
             if (choices.FirstOrDefault(c => string.Equals(c, value, StringComparison.OrdinalIgnoreCase)) is not { } choice)
                 return Refuse($"{name}: {string.Join(" or ", choices)}.");
@@ -323,6 +325,7 @@ public sealed partial class DesignViewModel
     {
         if (Document is null) return;
         if (Section is { } section) Layout = DesignLayout.Build(section);
+        _styles = null;
         _uses = Document.Expressions().ToList();
         CountUses();
         OnSelectedDataChanged(SelectedData);

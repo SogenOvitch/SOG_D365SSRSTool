@@ -50,7 +50,12 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0" Margin="8,8,8,0" DataContext="{Binding Explorer}">
-                    <TextBlock Style="{StaticResource PaneHeader}" Text="Reports" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="New report..." Click="NewReport_Click" VerticalAlignment="Center"
+                                IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBool}}"
+                                ToolTip="Create a report in one of your models: an empty design and, if you want, its first dataset." />
+                        <TextBlock Style="{StaticResource PaneHeader}" Text="Reports" />
+                    </DockPanel>
 
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Packages folder" />
                     <DockPanel>
@@ -130,13 +135,17 @@
                             <TreeView x:Name="DataTree" ItemsSource="{Binding Data}" SelectedItemChanged="DataTree_SelectedItemChanged"
                                       PreviewMouseRightButtonDown="DataTree_PreviewMouseRightButtonDown" ContextMenuOpening="DataTree_ContextMenuOpening"
                                       PreviewMouseLeftButtonDown="DataTree_PreviewMouseLeftButtonDown" PreviewMouseMove="DataTree_PreviewMouseMove">
-                                <!-- The designer's Restore: of the dataset right-clicked (or of a field's), or of every dataset; a parameter's properties. -->
+                                <!-- The designer's Restore: of the dataset right-clicked (or of a field's), or of every dataset; datasets and parameters added, removed; a parameter's properties. -->
                                 <TreeView.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem x:Name="RestoreDataSetItem" Header="Restore dataset" Click="RestoreDataSet_Click" />
                                         <MenuItem x:Name="RestoreAllItem" Header="Restore all datasets" Click="RestoreAll_Click" />
-                                        <Separator x:Name="ParameterSeparator" />
+                                        <MenuItem x:Name="AddDataSetItem" Header="Add dataset..." Click="AddDataSet_Click" />
+                                        <MenuItem x:Name="RemoveDataSetItem" Header="Remove dataset" Click="RemoveDataSet_Click" />
+                                        <Separator />
                                         <MenuItem x:Name="ParameterItem" Header="Parameter properties" Click="ParameterProperties_Click" />
+                                        <MenuItem x:Name="AddParameterItem" Header="Add parameter..." Click="AddParameter_Click" />
+                                        <MenuItem x:Name="RemoveParameterItem" Header="Remove parameter" Click="RemoveParameter_Click" />
                                     </ContextMenu>
                                 </TreeView.ContextMenu>
                                 <TreeView.ItemContainerStyle>
@@ -300,6 +309,14 @@
                                         <MenuItem x:Name="DeleteColumnGroupWithColumnsItem" Tag="Column,With" Click="DeleteGroup_Click" />
                                     </MenuItem>
                                     <MenuItem x:Name="GroupPropertiesMenu" Header="Group properties" />
+                                    <MenuItem x:Name="MergeCellsMenu" Header="Merge cells" Click="MergeCells_Click" />
+                                    <MenuItem x:Name="SplitCellsMenu" Header="Split cell" Click="SplitCells_Click" />
+                                    <!-- A textbox's text: another piece after the one edited, or in a paragraph of its own. -->
+                                    <MenuItem x:Name="AddTextMenu" Header="Add text">
+                                        <MenuItem Header="In this paragraph" Tag="Text" Click="AddText_Click" />
+                                        <MenuItem Header="New paragraph" Tag="Paragraph" Click="AddText_Click" />
+                                        <MenuItem Header="HTML placeholder" Tag="Html" Click="AddText_Click" />
+                                    </MenuItem>
                                     <MenuItem x:Name="ImageFileMenu" Header="Image from a file..." Click="ImageFile_Click" />
                                     <MenuItem x:Name="RemoveItemMenu" Header="Remove item" Click="RemoveItem_Click" />
                                     <MenuItem x:Name="ArrangeMenu" Header="Arrange" />
@@ -523,6 +540,8 @@
                                     <Button Content="Apply" Click="ApplyExpression_Click" IsEnabled="{Binding IsDraftChanged}" Margin="0,0,4,0" />
                                     <Button Content="Cancel" Click="CancelExpression_Click" IsEnabled="{Binding IsDraftChanged}"
                                             ToolTip="Put the expression's own text back (Esc)." />
+                                    <Button Content="Split text" Click="SplitText_Click" Margin="4,0,0,0" IsEnabled="{Binding CanSplitText}"
+                                            ToolTip="Make the characters selected a text of their own, with its own font, format, label and markup; nothing selected: cut the text at the caret." />
                                 </StackPanel>
                                 <StackPanel>
                                     <TextBlock Text="Field" Style="{StaticResource ToolbarLabel}" />
@@ -574,7 +593,11 @@
                                          Margin="0,0,4,0" MouseDoubleClick="ReferenceItem_DoubleClick" KeyDown="ReferenceItems_KeyDown">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Syntax}" />
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Left" Style="{StaticResource Swatch}" Background="{Binding Color, Converter={StaticResource RdlColor}}"
+                                                        Visibility="{Binding Color, Converter={StaticResource NotNullToVisible}}" />
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Syntax}" />
+                                            </DockPanel>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
@@ -661,7 +684,17 @@
                                                 <ComboBox Grid.Column="1" IsEditable="True" IsTextSearchEnabled="False" Text="{Binding Value, Mode=OneWay}"
                                                           ItemsSource="{Binding Options}" Visibility="{Binding HasOptions, Converter={StaticResource BoolToVisible}}"
                                                           PreviewKeyDown="PropertyList_PreviewKeyDown" LostKeyboardFocus="PropertyList_LostKeyboardFocus"
-                                                          DropDownClosed="PropertyList_DropDownClosed" ToolTip="Pick a value or type one; Enter sets it, Esc puts it back; empty: the default." />
+                                                          DropDownClosed="PropertyList_DropDownClosed" ToolTip="Pick a value or type one; Enter sets it, Esc puts it back; empty: the default.">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel>
+                                                                <Border DockPanel.Dock="Left" Style="{StaticResource Swatch}" Background="{Binding Converter={StaticResource RdlColor}}"
+                                                                        Visibility="{Binding DataContext.IsColor, RelativeSource={RelativeSource AncestorType=ComboBox}, Converter={StaticResource BoolToVisible}, FallbackValue=Collapsed}" />
+                                                                <TextBlock Text="{Binding}" />
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
                                                 <!-- An entry of a list (group on, sort, filter, variable): taken away. -->
                                                 <Button Grid.Column="2" Focusable="False" Width="20" Padding="0" Margin="3,0,0,0" ToolTip="Remove this entry"
                                                         AutomationProperties.Name="Remove" Click="PropertyRemove_Click"

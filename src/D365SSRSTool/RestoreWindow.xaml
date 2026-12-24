@@ -7,7 +7,7 @@
     <!-- What the designer's Restore changes in the report's datasets and parameters, before anything is written. -->
     <DockPanel Margin="10">
         <TextBlock x:Name="Heading" DockPanel.Dock="Top" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,6" />
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
+        <TextBlock x:Name="Explanation" DockPanel.Dock="Top" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
                    Text="Restore keeps the names stored and adds what the data provider class, query or enum has now; a field or parameter it no longer has is listed as removed. Only the report's datasets and parameters are written; the designs stay as they are." />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="False">
             <TextBlock x:Name="Blocker" DockPanel.Dock="Left" TextWrapping="Wrap" MaxWidth="640" VerticalAlignment="Center"

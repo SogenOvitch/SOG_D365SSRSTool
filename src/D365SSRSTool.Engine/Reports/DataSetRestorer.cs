@@ -9,8 +9,8 @@ using D365SSRSTool.Contracts;
 namespace D365SSRSTool.Engine.Reports
 {
     /// <summary>
-    /// The designer's dataset Restore for the app, in two steps. Without Save: the report is read from a copy of its file,
-    /// the datasets asked for are restored, and the changes are answered and kept. With Save: those changes are written
+    /// The designer's dataset Restore for the app, or a dataset added or taken away, in two steps. Without Save: the report
+    /// is read from a copy of its file, the datasets asked for are restored, and the changes are answered and kept. With Save: those changes are written
     /// into the copy through the metadata API, checked (only <c>DataSets</c> and <c>DefaultParameterGroup</c> may differ,
     /// the real file must be the one restored), then the real file is replaced. Nothing is written otherwise.
     /// </summary>
@@ -40,7 +40,9 @@ namespace D365SSRSTool.Engine.Reports
                     return Fail(response, "a restore needs a report and its file.");
                 if (!File.Exists(request.ReportFile)) return Fail(response, $"the report file {request.ReportFile} does not exist.");
                 byte[] original = File.ReadAllBytes(request.ReportFile);
-                List<string> asked = (request.DataSets ?? []).Where(d => !string.IsNullOrWhiteSpace(d)).ToList();
+                List<string> asked = request.Add != null ? [request.Add.Name] : request.Remove != null ? [request.Remove]
+                                   : (request.DataSets ?? []).Where(d => !string.IsNullOrWhiteSpace(d)).ToList();
+                if (asked.Any(string.IsNullOrWhiteSpace)) return Fail(response, "the dataset needs a name.");
                 return request.Save ? Save(request, asked, original, response, progress) : Compute(request, asked, original, response, progress);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or XmlException)
@@ -63,6 +65,16 @@ namespace D365SSRSTool.Engine.Reports
                 string report = workspace.ReportName;
                 if (!string.Equals(report, request.Report, StringComparison.OrdinalIgnoreCase))
                     return Fail(response, $"{request.ReportFile} holds {report}, not {request.Report}.");
+                if (request.Add != null || request.Remove != null)
+                {
+                    if (request.Add != null) progress?.Invoke($"Adding the dataset {request.Add.Name} to {report}: reading the fields and parameters of {request.Add.Source}...");
+                    response.Changes = request.Add != null ? workspace.AddDataSet(request.Add) : workspace.RemoveDataSet(request.Remove);
+                    response.DataSets = asked;
+                    response.Succeeded = true;
+                    _pending = new Pending(request.ReportFile, ReportFileWriter.Hash(original), asked, workspace, response.Changes, Kind(request));
+                    workspace = null;   // kept for the Save
+                    return response;
+                }
                 List<string> names = asked.Count == 0
                     ? workspace.DataSetNames.ToList()
                     : asked.Select(a => workspace.DataSetNames.FirstOrDefault(d => string.Equals(d, a, StringComparison.OrdinalIgnoreCase))
@@ -73,7 +85,7 @@ namespace D365SSRSTool.Engine.Reports
                 response.Changes = workspace.Restore(asked.Count == 0 ? [] : names);
                 response.DataSets = names;
                 response.Succeeded = true;
-                _pending = new Pending(request.ReportFile, ReportFileWriter.Hash(original), names, workspace, response.Changes);
+                _pending = new Pending(request.ReportFile, ReportFileWriter.Hash(original), names, workspace, response.Changes, Kind(request));
                 workspace = null;   // kept for the Save
                 return response;
             }
@@ -87,7 +99,7 @@ namespace D365SSRSTool.Engine.Reports
         {
             Pending pending = _pending;
             if (pending is null || !string.Equals(Path.GetFullPath(pending.File), Path.GetFullPath(request.ReportFile), StringComparison.OrdinalIgnoreCase)
-                || (asked.Count > 0 && Key(asked) != Key(pending.DataSets)))
+                || pending.Kind != Kind(request) || (asked.Count > 0 && Key(asked) != Key(pending.DataSets)))
                 return Fail(response, "restore first, then save: the engine holds no restore of these datasets.");
             response.DataSets = pending.DataSets;
             response.Changes = pending.Changes;
@@ -118,6 +130,8 @@ namespace D365SSRSTool.Engine.Reports
         private static string Describe(IList<string> names) =>
             names.Count == 1 ? "the dataset " + names[0] : $"{names.Count} datasets ({string.Join(", ", names)})";
 
+        private static string Kind(RestoreRequest request) => request.Add != null ? "add" : request.Remove != null ? "remove" : "restore";
+
         private static string Key(IEnumerable<string> names) => string.Join("|", names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase)).ToUpperInvariant();
 
         private void Drop()
@@ -133,8 +147,9 @@ namespace D365SSRSTool.Engine.Reports
             return response;
         }
 
-        private sealed class Pending(string file, string hash, List<string> dataSets, IReportWorkspace workspace, List<RestoreChange> changes)
+        private sealed class Pending(string file, string hash, List<string> dataSets, IReportWorkspace workspace, List<RestoreChange> changes, string kind)
         {
+            public string Kind { get; } = kind;
             public string File { get; } = file;
             public string Hash { get; } = hash;
             public List<string> DataSets { get; } = dataSets;

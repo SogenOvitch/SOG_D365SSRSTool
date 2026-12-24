@@ -5,7 +5,7 @@ namespace D365SSRSTool.Core.ViewModels;
 
 /// <summary>
 /// A report parameter's properties (prompt, visibility, blank and null, multiple values, default) changed from the
-/// report data, as Visual Studio's Properties window changes them: written into the AxReport file by the engine, through
+/// report data, as Visual Studio's Properties window changes them, or a parameter added or removed: written into the AxReport file by the engine, through
 /// the metadata API (only the report's parameters may differ), then the report is read again.
 /// </summary>
 public sealed partial class DesignViewModel
@@ -27,27 +27,33 @@ public sealed partial class DesignViewModel
     public async Task<bool> SaveParameterAsync(ParameterRequest change, CancellationToken cancellationToken = default)
     {
         if (Report is not { } report || EditReportParameter is not { } edit || IsChangingReport) return false;
+        (string doing, string done, string failed) = change.Action switch
+        {
+            ParameterRequest.Add => ("Adding", "Added", "Not added"),
+            ParameterRequest.Remove => ("Removing", "Removed", "Not removed"),
+            _ => ("Changing", "Changed", "Not changed"),
+        };
         if (SaveBlocker is { } blocker)
         {
-            Status = $"Not changed: {blocker}";
+            Status = $"{failed}: {blocker}";
             return false;
         }
         if (HasUnsavedChanges && !await SaveAsync(cancellationToken))
         {
             string reason = Status.StartsWith(NotSaved, StringComparison.Ordinal) ? Status[NotSaved.Length..] : Status;
-            Status = $"Not changed: the edits could not be saved: {reason}";
+            Status = $"{failed}: the edits could not be saved: {reason}";
             return false;
         }
 
         change.Report = report.Name;
         change.ReportFile = report.FilePath;
         change.Save = true;
-        ParameterResponse? response = await RunEngineAsync($"Changing the parameter {change.Parameter} of {report.Name}", "Not changed",
+        ParameterResponse? response = await RunEngineAsync($"{doing} the parameter {change.Parameter} of {report.Name}", failed,
                                                            progress => edit(change, progress, cancellationToken));
         if (response is null) return false;
         if (!response.Succeeded)
         {
-            Status = $"Not changed: {FirstError(response.Messages)}";
+            Status = $"{failed}: {FirstError(response.Messages)}";
             return false;
         }
         if (!response.Saved)
@@ -64,7 +70,7 @@ public sealed partial class DesignViewModel
             SelectedData = node;
         }
         string details = string.Join("; ", response.Changes.Select(c => c.Details).Where(d => !string.IsNullOrEmpty(d)));
-        Status = $"Changed the parameter {change.Parameter} of {report.Name} ({details}), written into {Path.GetFileName(report.FilePath)}.";
+        Status = $"{done} the parameter {change.Parameter} of {report.Name} ({details}), written into {Path.GetFileName(report.FilePath)}.";
         return true;
     }
 }

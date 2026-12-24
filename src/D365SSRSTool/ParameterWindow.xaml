@@ -31,11 +31,15 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <TextBlock Text="Name" Style="{StaticResource MutedText}" Margin="0,0,0,6" />
-            <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <TextBlock Text="Name" Style="{StaticResource MutedText}" Margin="0,0,0,6" VerticalAlignment="Center" />
+            <TextBlock x:Name="NameText" Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <TextBox x:Name="NameBox" Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" Visibility="Collapsed"
+                     ToolTip="The name expressions read it by (Parameters!Name.Value): a letter first, then letters, digits or _." />
 
-            <TextBlock Grid.Row="1" Text="Data type" Style="{StaticResource MutedText}" Margin="0,0,0,6" />
-            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,0,0,6">
+            <TextBlock Grid.Row="1" Text="Data type" Style="{StaticResource MutedText}" Margin="0,0,0,6" VerticalAlignment="Center" />
+            <ComboBox x:Name="TypeBox" Grid.Row="1" Grid.Column="1" Width="180" HorizontalAlignment="Left" Margin="0,0,0,6" Visibility="Collapsed"
+                      ItemsSource="{Binding DataTypes, Mode=OneTime}" SelectedItem="{Binding DataType}" />
+            <TextBlock x:Name="TypeText" Grid.Row="1" Grid.Column="1" Margin="0,0,0,6">
                 <Run Text="{Binding DataType, Mode=OneWay}" /><Run x:Name="GroupRun" Foreground="{StaticResource FgMutedBrush}" />
             </TextBlock>
 

@@ -105,6 +105,17 @@ public sealed partial class ExplorerViewModel : ObservableObject
         }
     }
 
+    /// <summary>Lists a report just created and selects it; a filter that would hide it is cleared.</summary>
+    public void Add(ReportEntry report)
+    {
+        _catalog = _catalog.With(report);
+        RefreshModels();
+        if (ModelFilter is { } model && !string.Equals(model, report.Model, StringComparison.OrdinalIgnoreCase)) SelectedModel = AllModels;
+        if (!report.Name.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase)) SearchText = string.Empty;
+        ApplyFilter();
+        SelectedReport = report;
+    }
+
     partial void OnSelectedModelChanged(string value) => ApplyFilter();
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();

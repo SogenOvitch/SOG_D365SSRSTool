@@ -96,5 +96,5 @@ public static class SlotCatalog
 
     private static IReadOnlyList<ExpressionSlot> Slots(IReadOnlyList<RdlExpressionProperty> properties) =>
         [.. properties.Select(p => new ExpressionSlot(p.Group, p.Name, [.. p.Owners.Select(o => new SlotTarget(o, p.Path))])
-            { Default = p.Default, IsSize = p.IsSize, KeepWhenEmpty = p.IsRequired })];
+            { Default = p.Default, IsSize = p.IsSize, KeepWhenEmpty = p.IsRequired, Values = p.Values })];
 }

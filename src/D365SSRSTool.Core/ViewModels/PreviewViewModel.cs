@@ -286,6 +286,14 @@ public sealed partial class PreviewViewModel : ObservableObject, IDisposable
     public Task<ParameterResponse> EditParameterAsync(ParameterRequest request, IProgress<string>? progress = null, CancellationToken cancellationToken = default) =>
         Engine().EditParameterAsync(request, progress, cancellationToken);
 
+    /// <summary>Creates a report, by the engine the preview uses (started if need be).</summary>
+    public Task<CreateReportResponse> CreateReportAsync(CreateReportRequest request, IProgress<string>? progress = null, CancellationToken cancellationToken = default) =>
+        Engine().CreateReportAsync(request, progress, cancellationToken);
+
+    /// <summary>Lists what a new dataset can read, by the engine the preview uses (started if need be).</summary>
+    public Task<SourcesResponse> FindSourcesAsync(SourcesRequest request, CancellationToken cancellationToken = default) =>
+        Engine().FindSourcesAsync(request, cancellationToken);
+
     /// <summary>
     /// Stops the engine; the next render starts a new one, which reads the F&amp;O metadata and the labels again (as they
     /// are now on disk, after a change saved in Visual Studio). Renders again when the panel is shown.

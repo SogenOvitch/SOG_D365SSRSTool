@@ -447,9 +447,56 @@ public partial class MainWindow : Window
         RestoreDataSetItem.IsEnabled = RestoreAllItem.IsEnabled = design.CanChangeReport;
         RestoreAllItem.Header = "Restore all datasets...";
         bool parameter = design.SelectedData is { Kind: DataNodeKind.Parameter } node && design.ParameterProperties(node.Name) is not null;
-        ParameterItem.Visibility = ParameterSeparator.Visibility = parameter ? Visibility.Visible : Visibility.Collapsed;
+        ParameterItem.Visibility = RemoveParameterItem.Visibility = parameter ? Visibility.Visible : Visibility.Collapsed;
         ParameterItem.Header = parameter ? $"Properties of {design.SelectedData!.Name}..." : string.Empty;
+        RemoveParameterItem.Header = parameter ? $"Remove {design.SelectedData!.Name}..." : string.Empty;
+        RemoveDataSetItem.Visibility = RestoreDataSetItem.Visibility;
+        RemoveDataSetItem.Header = $"Remove {dataSet}...";
         ParameterItem.IsEnabled = design.CanChangeReport;
+        AddDataSetItem.IsEnabled = RemoveDataSetItem.IsEnabled = AddParameterItem.IsEnabled = RemoveParameterItem.IsEnabled = design.CanChangeReport && design.SaveBlocker is null;
+    }
+
+    private async void NewReport_Click(object sender, RoutedEventArgs e)
+    {
+        NewReportViewModel report = await _viewModel.CreateNewReportAsync();
+        if (new NewReportWindow(report) { Owner = this }.ShowDialog() == true && report.Created is { } created) await _viewModel.ShowCreatedAsync(created);
+    }
+
+    private async void AddDataSet_Click(object sender, RoutedEventArgs e)
+    {
+        DesignViewModel design = _viewModel.Design;
+        if (!FinishEdits()) return;
+        NewDataSetViewModel dataSet = design.CreateNewDataSet();
+        if (new NewDataSetWindow(dataSet) { Owner = this }.ShowDialog() == true) await ConfirmAsync("Add a dataset", design.ComputeAddDataSetAsync(dataSet.ToDataSet()));
+    }
+
+    private async void RemoveDataSet_Click(object sender, RoutedEventArgs e)
+    {
+        DesignViewModel design = _viewModel.Design;
+        if (design.SelectedDataSetName is not { } dataSet || !FinishEdits()) return;
+        if (design.WhyDataSetStays(dataSet) is { } reason)
+            MessageBox.Show(this, $"{dataSet} is not removed: {reason}", "Remove a dataset", MessageBoxButton.OK, MessageBoxImage.Information);
+        else
+            await ConfirmAsync("Remove a dataset", design.ComputeRemoveDataSetAsync(dataSet));
+    }
+
+    private void AddParameter_Click(object sender, RoutedEventArgs e)
+    {
+        if (FinishEdits()) new ParameterWindow(_viewModel.Design, _viewModel.Design.CreateNewParameter()) { Owner = this }.ShowDialog();
+    }
+
+    private async void RemoveParameter_Click(object sender, RoutedEventArgs e)
+    {
+        DesignViewModel design = _viewModel.Design;
+        if (design.SelectedData is not { Kind: DataNodeKind.Parameter } node || !FinishEdits()) return;
+        const string Title = "Remove a parameter";
+        if (design.WhyParameterStays(node.Name) is { } reason)
+        {
+            MessageBox.Show(this, $"{node.Name} is not removed: {reason}", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (MessageBox.Show(this, $"Remove the parameter {node.Name} from {design.Report?.Name}? It is written into the report at once.", Title, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (!await design.RemoveParameterAsync(node.Name)) MessageBox.Show(this, design.Status, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private void ParameterProperties_Click(object sender, RoutedEventArgs e)
@@ -479,14 +526,19 @@ public partial class MainWindow : Window
     private async Task RestoreAsync(string? dataSet)
     {
         DesignViewModel design = _viewModel.Design;
-        if (design.Report is not { } report || design.SaveBlocker is null && !FinishEdits()) return;
+        if (design.Report is null || design.SaveBlocker is null && !FinishEdits()) return;
+        await ConfirmAsync("Restore", design.ComputeRestoreAsync(dataSet));
+    }
 
-        RestoreResponse? computed = await design.ComputeRestoreAsync(dataSet);
-        if (computed is null) return;
+    // What the engine computed for a restore, a dataset added or removed: shown, written when confirmed.
+    private async Task ConfirmAsync(string title, Task<RestoreResponse?> computing)
+    {
+        DesignViewModel design = _viewModel.Design;
+        if (await computing is not { } computed || design.Report is not { } report) return;
         if (!computed.Succeeded)
         {
             MessageBox.Show(this, design.Status + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, computed.Messages.Take(15)),
-                            "Restore", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            title, MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         if (new RestoreWindow(report.Name, computed, design.SaveBlocker) { Owner = this }.ShowDialog() != true) return;
@@ -561,6 +613,21 @@ public partial class MainWindow : Window
 
     private void RemoveItem_Click(object sender, RoutedEventArgs e) => _viewModel.Design.RemoveSelected();
 
+    private void MergeCells_Click(object sender, RoutedEventArgs e) => _viewModel.Design.MergeCells();
+
+    private void SplitCells_Click(object sender, RoutedEventArgs e) => _viewModel.Design.SplitCells();
+
+    // The piece added is typed at once: its value is the one edited, in the box opened for it.
+    private void AddText_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string what } || _viewModel.Design.AddText(newParagraph: what == "Paragraph", html: what == "Html") is not null) return;
+        EditExpressionToggle.IsChecked = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => ExpressionBox.Focus());
+    }
+
+    private void SplitText_Click(object sender, RoutedEventArgs e) =>
+        _viewModel.Design.SplitText(ExpressionBox.SelectionStart, ExpressionBox.SelectionLength);
+
     /// <summary>
     /// The design's menu, for the item right-clicked: the tablix commands when it is a body cell, each insert labelled
     /// inside or outside the group its row (column) is in, and the groups around it (add, delete, properties); Remove
@@ -607,6 +674,10 @@ public partial class MainWindow : Window
         FillSelectMenu(design);
         foreach (Control item in AddGroupMenu.Items.OfType<Control>())
             item.Visibility = only is null || item.Tag is string tag && tag.StartsWith(only + ",", StringComparison.Ordinal) ? Visibility.Visible : Visibility.Collapsed;
+        MergeCellsMenu.Visibility = design.CanMergeCells ? Visibility.Visible : Visibility.Collapsed;
+        MergeCellsMenu.Header = $"Merge {design.SelectedItems.Count} cells";
+        SplitCellsMenu.Visibility = design.CanSplitCells ? Visibility.Visible : Visibility.Collapsed;
+        AddTextMenu.Visibility = design.CanAddText ? Visibility.Visible : Visibility.Collapsed;
         ImageFileMenu.Visibility = design.CanSetImageFile ? Visibility.Visible : Visibility.Collapsed;
         RemoveItemMenu.Visibility = CutItemMenu.Visibility = any && !cell ? Visibility.Visible : Visibility.Collapsed;
         RemoveItemMenu.Header = design.SelectedItems.Count > 1 ? $"Remove {design.SelectedItems.Count} items" : $"Remove {design.SelectedItem?.Name}";
@@ -955,7 +1026,8 @@ public partial class MainWindow : Window
             foreach (Control box in panel.Children.OfType<Control>())
                 if (box is ComboBox list) list.Text = row.Value;
                 else if (box is TextBox text) text.Text = row.Value;
-        _viewModel.Design.EditProperty(row, string.Empty);
+        if (row.Remove is { } remove) remove();
+        else _viewModel.Design.EditProperty(row, string.Empty);
     }
 
     private void FocusProperty(int index) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
@@ -1066,7 +1138,10 @@ public partial class MainWindow : Window
 
     private void InsertReference()
     {
-        if (_viewModel.Design.Reference.SelectedItem is { } item) InsertInExpression(item.Insert);
+        if (_viewModel.Design.Reference.SelectedItem is not { } item) return;
+        (ExpressionBox.Text, int caret) = item.InsertInto(ExpressionBox.Text, ExpressionBox.SelectionStart, ExpressionBox.SelectionLength);
+        ExpressionBox.CaretIndex = caret;
+        ExpressionBox.Focus();
     }
 
     private void InsertLabel()

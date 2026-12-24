@@ -10,9 +10,20 @@
     <local:PathTailConverter x:Key="PathTail" />
     <local:FileImageConverter x:Key="FileImage" />
     <local:NotNullConverter x:Key="NotNullToBool" />
+    <local:RdlColorConverter x:Key="RdlColor" />
     <BooleanToVisibilityConverter x:Key="BoolToVisible" />
 
     <!-- MatchBrush and SearchableTreeItem (the trees' search) come from WpfKit's Dark.xaml. -->
+
+    <!-- A color beside its name in a list. -->
+    <Style x:Key="Swatch" TargetType="Border">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
 
     <Style x:Key="PaneHeader" TargetType="TextBlock">
         <Setter Property="FontWeight" Value="SemiBold" />

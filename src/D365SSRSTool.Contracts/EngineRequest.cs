@@ -12,11 +12,13 @@ namespace D365SSRSTool.Contracts
         public const string DeployCommand = "deploy";
         public const string RestoreCommand = "restore";
         public const string ParameterCommand = "parameter";
+        public const string CreateCommand = "create";
+        public const string SourcesCommand = "sources";
 
         [DataMember(Order = 1)]
         public int Id { get; set; }
 
-        /// <summary><see cref="PreviewCommand"/>, <see cref="ValidateCommand"/>, <see cref="DeployCommand"/>, <see cref="RestoreCommand"/>, <see cref="ParameterCommand"/> or <see cref="QuitCommand"/>.</summary>
+        /// <summary><see cref="PreviewCommand"/>, <see cref="ValidateCommand"/>, <see cref="DeployCommand"/>, <see cref="RestoreCommand"/>, <see cref="ParameterCommand"/>, <see cref="CreateCommand"/>, <see cref="SourcesCommand"/> or <see cref="QuitCommand"/>.</summary>
         [DataMember(Order = 2)]
         public string Command { get; set; }
 
@@ -34,5 +36,11 @@ namespace D365SSRSTool.Contracts
 
         [DataMember(Order = 7, EmitDefaultValue = false)]
         public ParameterRequest Parameter { get; set; }
+
+        [DataMember(Order = 8, EmitDefaultValue = false)]
+        public CreateReportRequest Create { get; set; }
+
+        [DataMember(Order = 9, EmitDefaultValue = false)]
+        public SourcesRequest Sources { get; set; }
     }
 }

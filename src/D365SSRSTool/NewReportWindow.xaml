@@ -1,0 +1,41 @@
+<Window x:Class="D365SSRSTool.NewReportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:D365SSRSTool.Controls"
+        xmlns:design="clr-namespace:D365SSRSTool.Core.Design;assembly=D365SSRSTool.Core"
+        Title="New report" Width="620" SizeToContent="Height" MinWidth="460" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource FgBrush}"
+        FocusManager.FocusedElement="{Binding ElementName=NameBox}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+    </Window.Resources>
+    <!-- A new AxReport file in one of the models that can be changed: one empty design, and a dataset unless told otherwise. -->
+    <DockPanel Margin="12">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" LastChildFill="False">
+            <TextBlock DockPanel.Dock="Left" TextWrapping="Wrap" MaxWidth="390" VerticalAlignment="Center"
+                       Foreground="{StaticResource FgMutedBrush}" Text="{Binding Outcome}" />
+            <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" IsEnabled="{Binding IsIdle}" Padding="14,3" Margin="6,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="Create" IsDefault="True" IsEnabled="{Binding IsIdle}" Padding="14,3" Click="Create_Click"
+                    ToolTip="Writes the report's file into the model's AxReport folder, then opens it. Nothing else is changed." />
+        </DockPanel>
+        <StackPanel IsEnabled="{Binding IsIdle}">
+            <DockPanel Margin="0,0,0,6">
+                <TextBlock Text="Model" Style="{StaticResource MutedText}" Width="90" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding Model}" DisplayMemberPath="Name"
+                          ToolTip="The models of this packages folder that can be changed (Customization: Allow)." />
+            </DockPanel>
+            <DockPanel Margin="0,0,0,6">
+                <TextBlock Text="Name" Style="{StaticResource MutedText}" Width="90" VerticalAlignment="Center" />
+                <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="A letter first, then letters, digits or _; no other report may have it." />
+            </DockPanel>
+            <DockPanel Margin="0,0,0,6">
+                <TextBlock Text="Design" Style="{StaticResource MutedText}" Width="90" VerticalAlignment="Center" />
+                <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static design:NewDesignPage.All}" SelectedItem="{Binding Page}" Width="140" Margin="6,0,0,0" ToolTip="The design's page; its margins are 1 cm. Both can be changed later (Report in the outline)." />
+                <TextBox Text="{Binding DesignName, UpdateSourceTrigger=PropertyChanged}" ToolTip="The name X++ prints it by: ssrsReportStr(Report, Design)." />
+            </DockPanel>
+            <CheckBox Content="With a dataset" IsChecked="{Binding HasDataSet}" Margin="90,4,0,8" ToolTip="Others are added later from the Report data tab." />
+            <controls:DataSetPanel DataContext="{Binding DataSet}" Visibility="{Binding DataContext.HasDataSet, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleWhenTrue}}" />
+        </StackPanel>
+    </DockPanel>
+</Window>

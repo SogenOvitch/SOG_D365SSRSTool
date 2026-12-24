@@ -17,13 +17,16 @@ public sealed record PropertyRow(string Group, string Name, string Value)
     /// <summary>A size (<c>1.5in</c>, <c>2cm</c>, <c>10pt</c>): another text is refused.</summary>
     public bool IsSize { get; init; }
 
+    /// <summary>A color (<c>SteelBlue</c>, <c>#1F4E79</c>): another text is refused, and the list shows each one.</summary>
+    public bool IsColor { get; init; }
+
     /// <summary>An expression (<c>=...</c>) is accepted in place of a constant.</summary>
     public bool AllowsExpression { get; init; }
 
     /// <summary>An empty text removes the property (the default applies); otherwise it sets an empty value.</summary>
     public bool RemoveWhenEmpty { get; init; } = true;
 
-    /// <summary>The values accepted, in any case (written as listed): <c>true</c>, <c>false</c>; null: any text.</summary>
+    /// <summary>The values accepted, in any case (written as listed): <c>true</c>, <c>false</c>; null: any text. An expression too where <see cref="AllowsExpression"/>.</summary>
     public IReadOnlyList<string>? Choices { get; init; }
 
     /// <summary>The values proposed in the row's list (fields, textboxes), any other text being accepted; null: none.</summary>
@@ -38,7 +41,12 @@ public sealed record PropertyRow(string Group, string Name, string Value)
     public Func<string, string?>? Set { get; init; }
 
     /// <summary>An entry of a list (a group's sort, filter...): the row has a button that takes it away, as emptying it does.</summary>
-    public bool CanRemove { get; init; }
+    public bool CanRemove { get => _canRemove || Remove is not null; init => _canRemove = value; }
+
+    private readonly bool _canRemove;
+
+    /// <summary>What the button does when it is not what emptying the row does (a text, which can be empty): gives why it was refused, or null.</summary>
+    public Func<string?>? Remove { get; init; }
 
     /// <summary>A whole number from 1 (columns): another text is refused.</summary>
     public bool IsCount { get; init; }

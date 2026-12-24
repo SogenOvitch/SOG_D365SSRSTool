@@ -31,9 +31,18 @@ namespace D365SSRSTool.Engine.Reports
         /// <summary>Restores the datasets named (empty: all) on a copy of the report; answers what changed and keeps the result.</summary>
         List<RestoreChange> Restore(IList<string> dataSets);
 
+        /// <summary>Adds a dataset to a copy of the report and restores it; answers what it brought and keeps the result.</summary>
+        List<RestoreChange> AddDataSet(NewDataSet dataSet);
+
         /// <summary>
-        /// Sets the properties <paramref name="edit"/> gives of one report parameter on a copy of the report; answers what
-        /// changed and keeps the result. An unknown parameter or value: <see cref="ArgumentException"/>.
+        /// Takes a dataset away from a copy of the report, with the report parameters only it was bound to and nothing else
+        /// names; answers what went and keeps the result.
+        /// </summary>
+        List<RestoreChange> RemoveDataSet(string name);
+
+        /// <summary>
+        /// Sets the properties <paramref name="edit"/> gives of one report parameter on a copy of the report, a new one or one
+        /// taken away included; answers what changed and keeps the result. An unknown parameter or value: <see cref="ArgumentException"/>.
         /// </summary>
         List<RestoreChange> EditParameter(ParameterRequest edit);
 
@@ -42,7 +51,7 @@ namespace D365SSRSTool.Engine.Reports
     }
 
     /// <summary>
-    /// The copy of <c>&lt;root&gt;\&lt;Package&gt;\&lt;Model&gt;\AxReport\&lt;Report&gt;.xml</c> and its model descriptor under a
+    /// The copy of <c>&lt;root&gt;\&lt;Package&gt;\&lt;Model&gt;\AxReport\&lt;Report&gt;.xml</c> in a <see cref="ScratchModel"/> under a
     /// scratch root, read through a disk provider of its own: no cache older than the file, and a scratch packages folder
     /// works as well as PackagesLocalDirectory.
     /// </summary>
@@ -51,11 +60,8 @@ namespace D365SSRSTool.Engine.Reports
         /// <summary>The Restore of the named datasets (empty: all): <c>ReportRefresher.WithRestoredDataSets</c>.</summary>
         public delegate AxReport Restoration(AxReport report, ICollection<string> dataSets);
 
-        private readonly string _root;
-        private readonly string _file;
+        private readonly ScratchModel _scratch;
         private readonly Restoration _restoration;
-        private readonly IMetaModelService _service;
-        private readonly ModelInfo _model;
         private readonly AxReport _stored;
         private AxReport _changed;
 
@@ -66,24 +72,20 @@ namespace D365SSRSTool.Engine.Reports
             DirectoryInfo modelFolder = elements?.Parent, packageFolder = modelFolder?.Parent;
             if (elements is null || packageFolder?.Parent is null || !string.Equals(elements.Name, "AxReport", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"{reportFile} is not in a package folder's AxReport folder.");
-            string descriptor = ModelStoreLayout.DescriptorFile(packageFolder.FullName, modelFolder.Name);
-            if (!File.Exists(descriptor)) throw new InvalidOperationException($"The model descriptor {descriptor} does not exist.");
-
-            _root = scratchRoot;
             _restoration = restoration;
-            string scratchDescriptor = ModelStoreLayout.DescriptorFile(Path.Combine(scratchRoot, packageFolder.Name), modelFolder.Name);
-            _file = Path.Combine(scratchRoot, packageFolder.Name, modelFolder.Name, elements.Name, Path.GetFileName(reportFile));
-            Directory.CreateDirectory(Path.GetDirectoryName(scratchDescriptor));
-            Directory.CreateDirectory(Path.GetDirectoryName(_file));
-            File.Copy(descriptor, scratchDescriptor, overwrite: true);
-            File.Copy(reportFile, _file, overwrite: true);
-            File.SetAttributes(_file, FileAttributes.Normal);   // files under source control can be read-only
-
-            IMetadataProvider provider = new MetadataProviderFactory().CreateDiskProvider(scratchRoot);
-            _service = new MetaModelServiceFactory().Create(provider);
-            _model = _service.GetReportModelInfo(reportName).FirstOrDefault()
-                     ?? throw new InvalidOperationException($"The metadata API finds no report {reportName} in {reportFile}.");
-            _stored = Read(reportName);
+            _scratch = new ScratchModel(modelFolder.FullName, scratchRoot);
+            try
+            {
+                string copy = _scratch.ReportFile(Path.GetFileNameWithoutExtension(reportFile));
+                File.Copy(reportFile, copy, overwrite: true);
+                File.SetAttributes(copy, FileAttributes.Normal);   // files under source control can be read-only
+                _stored = _scratch.Service.GetReport(reportName) ?? throw new InvalidOperationException($"The metadata API finds no report {reportName} in {reportFile}.");
+            }
+            catch
+            {
+                _scratch.Dispose();
+                throw;
+            }
             ReportName = _stored.Name;
             DataSetNames = _stored.DataSets.Select(d => d.Name).ToList();
         }
@@ -98,12 +100,44 @@ namespace D365SSRSTool.Engine.Reports
             return RestoreDiff.Compare(_stored, _changed);
         }
 
+        public List<RestoreChange> AddDataSet(NewDataSet dataSet)
+        {
+            AxReport report = Read(ReportName);
+            if (report.DataSets.Any(d => Same(d.Name, dataSet.Name))) throw new ArgumentException($"{ReportName} has a dataset {dataSet.Name} already.");
+            report.DataSets.Add(ReportElements.DataSet(dataSet));
+            _changed = _restoration(report, [dataSet.Name]);
+            return RestoreDiff.Compare(_stored, _changed);
+        }
+
+        public List<RestoreChange> RemoveDataSet(string name)
+        {
+            AxReport report = Read(ReportName);
+            AxReportDataSet dataSet = report.DataSets.FirstOrDefault(d => Same(d.Name, name)) ?? throw new ArgumentException($"{ReportName} has no dataset {name}.");
+            report.DataSets.Remove(dataSet);
+            ReportElements.RemoveParametersOf(dataSet, report);
+            _changed = report;
+            return RestoreDiff.Compare(_stored, _changed);
+        }
+
         public List<RestoreChange> EditParameter(ParameterRequest edit)
         {
             AxReport report = Read(ReportName);
-            AxReportParameter parameter = RestoreDiff.ReportParameters(report.DefaultParameterGroup)
-                                              .FirstOrDefault(p => string.Equals(p.Name, edit.Parameter, StringComparison.OrdinalIgnoreCase))
-                                          ?? throw new ArgumentException($"{ReportName} has no report parameter {edit.Parameter}.");
+            AxReportParameter parameter = RestoreDiff.ReportParameters(report.DefaultParameterGroup).FirstOrDefault(p => Same(p.Name, edit.Parameter));
+            if (edit.Action == ParameterRequest.Add)
+            {
+                if (parameter != null) throw new ArgumentException($"{ReportName} has a parameter {parameter.Name} already.");
+                parameter = ReportElements.Parameter(edit.Parameter, edit.DataType);
+                report.DefaultParameterGroup.ReportParameterBases.Add(parameter);
+            }
+            else if (parameter is null) throw new ArgumentException($"{ReportName} has no report parameter {edit.Parameter}.");
+            if (edit.Action == ParameterRequest.Remove)
+            {
+                AxReportDataSet bound = report.DataSets.FirstOrDefault(d => d.Parameters.Any(p => Same(p.Parameter, parameter.Name)));
+                if (bound != null) throw new ArgumentException($"{parameter.Name} is a parameter of the dataset {bound.Name}: it goes with it, or with a Restore once its contract no longer has it.");
+                ReportElements.Remove(report.DefaultParameterGroup, parameter);
+                _changed = report;
+                return RestoreDiff.Compare(_stored, _changed);
+            }
             if (edit.PromptString != null) parameter.PromptString = edit.PromptString.Length == 0 ? null : edit.PromptString;
             if (edit.UserVisibility != null)
             {
@@ -124,17 +158,14 @@ namespace D365SSRSTool.Engine.Reports
         public byte[] SaveChanged()
         {
             if (_changed is null) throw new InvalidOperationException("Nothing was restored or changed.");
-            _service.UpdateReport(_changed, new ModelSaveInfo(_model));
-            return File.ReadAllBytes(_file);
+            _scratch.Service.UpdateReport(_changed, new ModelSaveInfo(_scratch.Info));
+            return File.ReadAllBytes(_scratch.ReportFile(ReportName));
         }
 
-        private AxReport Read(string name) => _service.GetReport(name) ?? throw new InvalidOperationException($"The metadata API could not read {name}.");
+        private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-        public void Dispose()
-        {
-            try { Directory.Delete(_root, recursive: true); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
+        private AxReport Read(string name) => _scratch.Service.GetReport(name) ?? throw new InvalidOperationException($"The metadata API could not read {name}.");
+
+        public void Dispose() => _scratch.Dispose();
     }
 }

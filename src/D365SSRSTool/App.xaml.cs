@@ -21,6 +21,7 @@ public partial class App : Application
 
         var settings = JsonSettingsStore<AppSettings>.ForApp(AppSettings.AppName, AppSettings.OverrideVariable);
         var main = _main = new MainViewModel(new ExplorerViewModel());
+        main.Design.InstalledFonts = [.. System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source).Order(StringComparer.OrdinalIgnoreCase)];
 
         var window = new MainWindow(main, settings);
         MainWindow = window;
@@ -33,7 +34,7 @@ public partial class App : Application
         // [--size-part <part>,<dw>,<dh>]
         // [--arrange AlignLefts|AlignCenters|...|SameSize|SpaceAcross|SpaceDown|BringToFront|SendToBack]... (the selection arranged)
         // [--data <field or parameter>]
-        // [--find <outline search>] [--find-data <report data search>] [--edit <property>=<value>] [--remove]
+        // [--find <outline search>] [--find-data <report data search>] [--edit <property>[#<nth of that name>]=<value>] [--remove]
         // [--tablix Row|Column,Before|After[,Outside] or Row|Column,Delete] [--save]
         // [--edit-expression [--reference <search>] [--reference-category <title>]] (the expression editor's list searched, or one
         // of its categories shown; either opens the editor),
@@ -41,6 +42,13 @@ public partial class App : Application
         // written instead with --write-restore),
         // [--parameter <name> [--parameter-set <property>=<value>]... [--write-parameter]] (the parameter dialog, saved as
         // <name>-parameter.png; written instead with --write-parameter),
+        // [--merge-cells] [--split-cells] (the cells selected), [--add-text Text|Paragraph|Html=<value>]... (a piece added to the
+        // textbox selected) [--split-text <start>,<length>] (part of its text made a piece of its own),
+        // [--add-dataset DataProvider|Query|Enum,<source>[,<name>] [--show-new]] [--remove-dataset <name>] (what it changes, as
+        // --restore, written with --write-restore; --show-new: the dialog that asks for it, saved as <name>-new.png),
+        // [--add-parameter <name>[,<data type>]] (as --parameter) [--remove-parameter <name>] (written at once),
+        // [--new-report <name>[,<model>] [--new-dataset DataProvider|Query|Enum,<source>[,<name>]] [--write-report]] (its dialog,
+        // saved as <name>-new.png; created and opened instead with --write-report; before --open),
         // [--duplicate-design <name> [--write-duplicate]] (the dialog of a copy of the design shown, saved as
         // <name>-duplicate.png; written into the report instead with --write-duplicate),
         // [--drop <field or parameter>@<item or x,y>]... [--drop-hover <field, parameter or dataset>@<item or x,y>] (dropped from
@@ -84,6 +92,8 @@ public partial class App : Application
                     await CaptureTableAsync(window, tableToShow, Path.ChangeExtension(capture, null) + "-table.png");
                 if (_duplicateToShow is { } duplicate)
                     await CaptureDuplicateAsync(window, duplicate, Path.ChangeExtension(capture, null) + "-duplicate.png");
+                if (_newToShow is { } created)
+                    await CaptureNewAsync(window, created, Path.ChangeExtension(capture, null) + "-new.png");
                 window.CloseWithoutAsking();                     // edits not saved (no --save) are dropped
                 Shutdown();
             };
@@ -267,6 +277,7 @@ public partial class App : Application
 
     private async Task OpenForCaptureAsync(MainViewModel main, MainWindow window, string[] args)
     {
+        await NewReportForCaptureAsync(main, args);
         if (Argument(args, "--open") is not { } name) return;
 
         main.Explorer.SearchText = name;
@@ -323,6 +334,7 @@ public partial class App : Application
             design.SizePart(sized, deltaWidth, deltaHeight);
         if (Argument(args, "--data") is { } data)
             design.SelectedData = design.Data.SelectMany(n => n.Children).FirstOrDefault(n => n.Name.Equals(data, StringComparison.OrdinalIgnoreCase));
+        ChangeTextForCapture(design, args);
         // The bottom pane: a slot chosen by its key (Font/FontSize, Border/TopBorder Color) and its value applied to the selection.
         foreach (string slot in Arguments(args, "--slot"))
             if (slot.IndexOf('=') is > 0 and var equals && design.ExpressionSlots.FirstOrDefault(s => s.Key == slot[..equals]) is { } chosen)
@@ -334,7 +346,10 @@ public partial class App : Application
         foreach (string edit in Arguments(args, "--edit"))
         {
             int equals = edit.IndexOf('=');
-            if (equals > 0 && design.Properties.FirstOrDefault(p => p.Name.Trim().Equals(edit[..equals], StringComparison.OrdinalIgnoreCase)) is { } row)
+            if (equals <= 0) continue;
+            string[] named = edit[..equals].Split('#');
+            int nth = named.Length > 1 && int.TryParse(named[1], out int n) ? n : 1;
+            if (design.Properties.Where(p => p.Name.Trim().Equals(named[0], StringComparison.OrdinalIgnoreCase)).ElementAtOrDefault(nth - 1) is { } row)
                 design.EditProperty(row, edit[(equals + 1)..]);
         }
         window.AsksWhatToAdd = false;
@@ -383,6 +398,7 @@ public partial class App : Application
             if (args.Contains("--write-parameter", StringComparer.OrdinalIgnoreCase)) await design.SaveParameterAsync(parameter.ToRequest());
             else _parameterToShow = parameter;
         }
+        await ChangeDataForCaptureAsync(design, args);
         if (Argument(args, "--duplicate-design") is { } copyName)
         {
             if (args.Contains("--write-duplicate", StringComparer.OrdinalIgnoreCase)) await design.DuplicateDesignAsync(copyName);

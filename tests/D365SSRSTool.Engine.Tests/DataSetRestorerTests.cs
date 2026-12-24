@@ -146,6 +146,32 @@ namespace D365SSRSTool.Engine.Tests
         }
 
         [Fact]
+        public void A_dataset_is_added_or_removed_in_the_same_two_steps()
+        {
+            DataSetRestorer restorer = Restorer();
+            RestoreRequest Adding(bool save) => new() { Report = "Invoice", ReportFile = _file, Save = save, Add = new NewDataSet { Name = "More", SourceType = NewDataSet.DataProvider, Source = "MoreDP.MoreTmp" } };
+            string read = File.ReadAllText(_file);
+
+            RestoreResponse computed = restorer.Restore(Adding(save: false), null);
+
+            Assert.True(computed.Succeeded, string.Join(" | ", computed.Messages));
+            Assert.Equal(["More"], computed.DataSets);
+            Assert.Equal(["add More from MoreDP.MoreTmp"], _workspaces.Single().DataSetEdits);
+            Assert.Equal(read, File.ReadAllText(_file));
+
+            // A save asked for something else than what was computed: a restore of it, its removal.
+            Assert.StartsWith("Error: Restore first, then save", restorer.Restore(Request(save: true, "More"), null).Messages[0]);
+            Assert.StartsWith("Error: Restore first, then save", restorer.Restore(new RestoreRequest { Report = "Invoice", ReportFile = _file, Save = true, Remove = "More" }, null).Messages[0]);
+            Assert.Equal(read, File.ReadAllText(_file));
+
+            Assert.True(restorer.Restore(Adding(save: true), null).Saved);
+            Assert.Equal(Restored, File.ReadAllText(_file));
+
+            restorer.Restore(new RestoreRequest { Report = "Invoice", ReportFile = _file, Remove = "Lines" }, null);
+            Assert.Equal(["remove Lines"], _workspaces.Last().DataSetEdits);
+        }
+
+        [Fact]
         public void A_read_only_file_is_not_written()
         {
             DataSetRestorer restorer = Restorer();

@@ -7,8 +7,8 @@ using D365SSRSTool.Contracts;
 namespace D365SSRSTool.Engine.Reports
 {
     /// <summary>
-    /// A report parameter's properties changed for the app, as Visual Studio's Properties window changes them: set on a
-    /// copy of the report read through the metadata API, saved there, checked (only <c>DefaultParameterGroup</c> may
+    /// A report parameter's properties changed for the app, as Visual Studio's Properties window changes them, or a
+    /// parameter added or taken away: set on a copy of the report read through the metadata API, saved there, checked (only <c>DefaultParameterGroup</c> may
     /// differ), then the real file is replaced (<see cref="ReportFileWriter"/>). Without Save the change is only answered.
     /// </summary>
     internal sealed class ParameterEditor
@@ -42,7 +42,8 @@ namespace D365SSRSTool.Engine.Reports
                 {
                     if (!string.Equals(workspace.ReportName, request.Report, StringComparison.OrdinalIgnoreCase))
                         return Fail(response, $"{request.ReportFile} holds {workspace.ReportName}, not {request.Report}.");
-                    progress?.Invoke($"Changing the parameter {request.Parameter} of {request.Report}...");
+                    string doing = request.Action == ParameterRequest.Add ? "Adding" : request.Action == ParameterRequest.Remove ? "Removing" : "Changing";
+                    progress?.Invoke($"{doing} the parameter {request.Parameter} of {request.Report}...");
                     response.Changes = workspace.EditParameter(request);
                     response.Succeeded = true;
                     if (response.Changes.Count == 0)

@@ -37,6 +37,10 @@ public sealed class ReportCatalog
         return new ReportCatalog(packagesFolder, reports);
     }
 
+    /// <summary>This catalog with one more report, just created.</summary>
+    public ReportCatalog With(ReportEntry report) =>
+        new(PackagesFolder, [.. Reports.Append(report).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Model, StringComparer.OrdinalIgnoreCase)]);
+
     /// <summary>
     /// The reports of <paramref name="model"/> (null or empty: every model) whose name contains
     /// <paramref name="text"/> (null or empty: all), case ignored.

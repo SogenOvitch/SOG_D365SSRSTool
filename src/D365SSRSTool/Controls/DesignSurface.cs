@@ -849,7 +849,7 @@ public sealed class DesignSurface : FrameworkElement
                 text.Append('\n');
                 paragraph = run.Paragraph;
             }
-            string shown = design.DisplayText(run.Value);
+            string shown = design.DisplayText(run);
             ranges.Add((text.Length, shown.Length, run.Style));
             text.Append(shown);
         }

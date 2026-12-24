@@ -48,7 +48,7 @@
     <PackageReference Include="D365KnowledgeBase.Devbox" Version="1.1.0" />
     <!-- LabelResolver: the preview copy shows label text where the report server would. -->
     <PackageReference Include="D365KnowledgeBase.Labels" Version="1.4.0" />
-    <PackageReference Include="D365KnowledgeBase.Reports" Version="1.11.0" />
+    <PackageReference Include="D365KnowledgeBase.Reports" Version="1.12.0" />
   </ItemGroup>
 
   <ItemGroup>

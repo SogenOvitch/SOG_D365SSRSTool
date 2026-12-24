@@ -87,6 +87,26 @@ public sealed class EngineClient : IPreviewEngine
         return response.ParameterEdit ?? throw new EngineException("The engine answered without a parameter change.");
     }
 
+    public async Task<CreateReportResponse> CreateReportAsync(CreateReportRequest request, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    {
+        EngineConnection connection = await ReadyAsync(progress, cancellationToken).ConfigureAwait(false);
+        EngineResponse response = await connection
+            .SendAsync(new EngineRequest { Command = EngineRequest.CreateCommand, Create = request }, progress, cancellationToken)
+            .ConfigureAwait(false);
+        if (response.Kind == EngineResponse.ErrorKind) throw new EngineException(response.Message ?? "The engine could not create the report.");
+        return response.Creation ?? throw new EngineException("The engine answered without a report.");
+    }
+
+    public async Task<SourcesResponse> FindSourcesAsync(SourcesRequest request, CancellationToken cancellationToken = default)
+    {
+        EngineConnection connection = await ReadyAsync(null, cancellationToken).ConfigureAwait(false);
+        EngineResponse response = await connection
+            .SendAsync(new EngineRequest { Command = EngineRequest.SourcesCommand, Sources = request }, null, cancellationToken)
+            .ConfigureAwait(false);
+        if (response.Kind == EngineResponse.ErrorKind) throw new EngineException(response.Message ?? "The engine could not list what a dataset can read.");
+        return response.Sources ?? throw new EngineException("The engine answered without a list.");
+    }
+
     private async Task<EngineConnection> ReadyAsync(IProgress<string>? progress, CancellationToken cancellationToken)
     {
         EngineConnection connection = Connection();

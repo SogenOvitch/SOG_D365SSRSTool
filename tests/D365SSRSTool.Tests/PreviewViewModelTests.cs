@@ -63,6 +63,12 @@ public sealed class PreviewViewModelTests : IDisposable
         public Task<DeployResponse> DeployAsync(DeployRequest request, IProgress<string>? progress = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(new DeployResponse { Succeeded = true });
 
+        public Task<CreateReportResponse> CreateReportAsync(CreateReportRequest request, IProgress<string>? progress = null, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new CreateReportResponse { Succeeded = true });
+
+        public Task<SourcesResponse> FindSourcesAsync(SourcesRequest request, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new SourcesResponse());
+
         public Task<RestoreResponse> RestoreAsync(RestoreRequest request, IProgress<string>? progress = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(new RestoreResponse { Succeeded = true });
 

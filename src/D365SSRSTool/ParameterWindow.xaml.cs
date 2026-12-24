@@ -5,7 +5,7 @@ using D365SSRSTool.Core.ViewModels;
 namespace D365SSRSTool;
 
 /// <summary>
-/// A report parameter's properties: changed here, written into the AxReport file by Write (the design view model's
+/// A report parameter's properties, or those of a new one: changed here, written into the AxReport file by Write (the design view model's
 /// <see cref="DesignViewModel.SaveParameterAsync"/>), which closes the dialog once done.
 /// </summary>
 public partial class ParameterWindow : Window
@@ -24,6 +24,13 @@ public partial class ParameterWindow : Window
         DataSetDefault.Content = parameter.DataSetDefault is { } field ? $"From the dataset: {field}" : string.Empty;
         DataSetDefault.Visibility = parameter.HasDataSetDefault ? Visibility.Visible : Visibility.Collapsed;
         Outcome.Text = parameter.SaveBlocker is { } blocker ? "Not written: " + blocker : string.Empty;
+        if (parameter.IsNew)
+        {
+            Title = "Add a parameter";
+            NameText.Visibility = TypeText.Visibility = Visibility.Collapsed;
+            NameBox.Visibility = TypeBox.Visibility = Visibility.Visible;
+            System.Windows.Input.FocusManager.SetFocusedElement(this, NameBox);
+        }
         parameter.PropertyChanged += Parameter_PropertyChanged;
         _ = ShowLabelTextAsync();
     }
@@ -31,6 +38,11 @@ public partial class ParameterWindow : Window
     /// <summary>Writes the parameter (the <c>--parameter</c> capture switch too); true when written or nothing to write.</summary>
     public async Task<bool> WriteAsync()
     {
+        if (_parameter.IsNew && _design.WhyNotParameterName(_parameter.Name) is { } badName)
+        {
+            Outcome.Text = badName;
+            return false;
+        }
         WriteButton.IsEnabled = false;
         Outcome.Text = string.Empty;
         bool done = await _design.SaveParameterAsync(_parameter.ToRequest());

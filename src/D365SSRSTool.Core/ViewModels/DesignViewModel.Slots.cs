@@ -18,7 +18,7 @@ public sealed partial class DesignViewModel
     public ObservableCollection<ExpressionSlot> ExpressionSlots { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDraftChanged))]
+    [NotifyPropertyChangedFor(nameof(IsDraftChanged), nameof(CanSplitText))]
     public partial ExpressionSlot? SelectedSlot { get; set; }
 
     private string? _preferredSlot;                 // the key of the slot the user last chose: kept from item to item
@@ -29,7 +29,7 @@ public sealed partial class DesignViewModel
     // selected themselves), each edited on its own element.
     private List<ExpressionSlot> ItemSlots(RdlReportItem item)
     {
-        List<ExpressionSlot> own = [.. SlotCatalog.Of(item)];
+        List<ExpressionSlot> own = [.. SlotsByPiece(item, SlotCatalog.Of(item))];
         if (item.Kind == "Tablix") own.AddRange([.. SortSlots(RdlItems.Child(item.Element, "SortExpressions")), .. FilterSlots(RdlItems.Child(item.Element, "Filters"))]);
         return [.. own, .. SlotCatalog.Others(item, _uses, own)];
     }
@@ -73,7 +73,11 @@ public sealed partial class DesignViewModel
         ExpressionDraft = value.Text ?? string.Empty;
         if (use is null) FillInsertables(ScopeDataSet(SelectionItem) ?? _onlyDataSet);
         OnPropertyChanged(nameof(IsDraftChanged));
+        if (value.Key != _referenceSlot) Reference.ReportChanged(ofProperty: true);
+        _referenceSlot = value.Key;
     }
+
+    private string? _referenceSlot;                 // the property whose values the reference last opened on
 
     // A use chosen elsewhere (a test, a search): its slot is chosen with it.
     private void FollowExpression(RdlExpressionUse use)

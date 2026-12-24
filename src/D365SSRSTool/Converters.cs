@@ -45,6 +45,15 @@ public sealed class PathTailConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>An RDL color (a name, <c>#RRGGBB</c>) → its brush; nothing for Transparent and for what is no color.</summary>
+public sealed class RdlColorConverter : IValueConverter
+{
+    public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) => Controls.RdlBrushes.Color(value as string);
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Not null → true: enables what needs a value.</summary>
 public sealed class NotNullConverter : IValueConverter
 {

@@ -27,6 +27,8 @@ public sealed partial class ReportParameterViewModel : ObservableObject
     {
         _read = read;
         SaveBlocker = saveBlocker;
+        Name = read.Name;
+        DataType = read.TypeName;
         PromptString = read.PromptString ?? string.Empty;
         UserVisibility = read.UserVisibility;
         AllowBlank = read.AllowBlank;
@@ -38,12 +40,25 @@ public sealed partial class ReportParameterViewModel : ObservableObject
         DefaultValue = read.DefaultValue ?? string.Empty;
     }
 
+    /// <summary>A parameter to add: its name and type are asked too.</summary>
+    public static ReportParameterViewModel New(string? saveBlocker) =>
+        new(new AxReportParameterEntry(string.Empty, null, null, null, AxReportParameterEntry.VisibleValue, false, false, false, null, null, null), saveBlocker) { IsNew = true };
+
+    /// <summary>It is being added: its <see cref="Name"/> and <see cref="DataType"/> can be set.</summary>
+    public bool IsNew { get; private init; }
+
+    /// <summary>The types Visual Studio offers for a report parameter.</summary>
+    public static IReadOnlyList<string> DataTypes { get; } = ["System.String", "System.Boolean", "System.DateTime", "System.Int32", "System.Single"];
+
     /// <summary>Visible, Hidden and Internal: the values of <c>UserVisibility</c>.</summary>
     public static IReadOnlyList<string> Visibilities { get; } = [AxReportParameterEntry.VisibleValue, "Hidden", "Internal"];
 
-    public string Name => _read.Name;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChanges), nameof(CanWrite))]
+    public partial string Name { get; set; }
 
-    public string DataType => _read.TypeName;
+    [ObservableProperty]
+    public partial string DataType { get; set; }
 
     /// <summary>The parameter group it sits in, null when directly in the report's parameters.</summary>
     public string? Group => _read.Group;
@@ -108,7 +123,7 @@ public sealed partial class ReportParameterViewModel : ObservableObject
     }
 
     /// <summary>Something differs from the file.</summary>
-    public bool HasChanges => Differs(ToRequest());
+    public bool HasChanges => IsNew ? Name.Trim().Length > 0 : Differs(ToRequest());
 
     /// <summary>Something to write, and the report can be written.</summary>
     public bool CanWrite => HasChanges && SaveBlocker is null;
@@ -119,7 +134,12 @@ public sealed partial class ReportParameterViewModel : ObservableObject
     /// </summary>
     public ParameterRequest ToRequest()
     {
-        var request = new ParameterRequest { Parameter = Name };
+        var request = new ParameterRequest { Parameter = Name.Trim() };
+        if (IsNew)
+        {
+            request.Action = ParameterRequest.Add;
+            request.DataType = DataType == AxReportFieldEntry.DefaultTypeName ? null : DataType;
+        }
         if (!string.Equals(PromptString.Trim(), _read.PromptString ?? string.Empty, StringComparison.Ordinal)) request.PromptString = PromptString.Trim();
         if (!string.Equals(UserVisibility, _read.UserVisibility, StringComparison.OrdinalIgnoreCase)) request.UserVisibility = UserVisibility;
         if (AllowBlank != _read.AllowBlank) request.AllowBlank = AllowBlank;

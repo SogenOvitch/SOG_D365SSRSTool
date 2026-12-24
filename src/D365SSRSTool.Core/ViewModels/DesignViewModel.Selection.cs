@@ -223,21 +223,19 @@ public sealed partial class DesignViewModel
         if (items.All(i => i.Kind == "Textbox" && i.TextRuns.Count > 0))
         {
             List<XmlElement> runs = items.SelectMany(i => i.TextRuns).Select(r => r.Element).ToList();
-            foreach (string name in new[] { "FontSize", "FontWeight", "Color", "Format" })
-                yield return Shared(Text, name, runs, "Style/" + name, size: name == "FontSize", expression: true);
+            foreach (string name in RunStyles) yield return SharedStyle(Text, name, runs);
             List<XmlElement> paragraphs = runs.Select(r => r.ParentNode?.ParentNode).OfType<XmlElement>().Distinct().ToList();   // TextRun < TextRuns < Paragraph
-            if (paragraphs.Count > 0) yield return Shared(Text, "TextAlign", paragraphs, "Style/TextAlign", size: false, expression: true);
+            if (paragraphs.Count > 0) yield return SharedStyle(Text, "TextAlign", paragraphs);
         }
 
-        foreach (string name in new[] { "BackgroundColor", "VerticalAlign", "PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom" })
-            yield return Shared(Style, name, elements, "Style/" + name, size: name.StartsWith("Padding", StringComparison.Ordinal), expression: true);
+        foreach (PropertyRow row in BehaviourRows(items)) yield return row;
+        foreach (string name in BoxStyles) yield return SharedStyle(Style, name, elements);
     }
 
-    private static PropertyRow Shared(string group, string name, IReadOnlyList<XmlElement> owners, string path, bool size, bool expression)
-    {
-        List<string> values = owners.Select(o => RdlItems.PathText(o, path) ?? string.Empty).Distinct(StringComparer.Ordinal).ToList();
-        return new PropertyRow(group, name, values.Count == 1 ? values[0] : Mixed)
+    private PropertyRow SharedStyle(string group, string name, IReadOnlyList<XmlElement> owners) =>
+        StyleRow(group, name, name, owners, Common(owners.Select(o => RdlItems.PathText(o, "Style/" + name) ?? string.Empty)));
+
+    private static PropertyRow Shared(string group, string name, IReadOnlyList<XmlElement> owners, string path, bool size, bool expression) =>
+        new(group, name, Common(owners.Select(o => RdlItems.PathText(o, path) ?? string.Empty)))
             { Owner = owners[0], Owners = owners, Path = path, IsSize = size, AllowsExpression = expression };
-    }
-
 }

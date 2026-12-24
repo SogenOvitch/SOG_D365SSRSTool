@@ -5,11 +5,18 @@ namespace D365SSRSTool.Contracts
     /// <summary>
     /// A report parameter's properties changed, as Visual Studio's Properties window changes them, and written into the
     /// AxReport file (its <c>DefaultParameterGroup</c> only) through the metadata API. A property left null keeps its
-    /// value. Without <see cref="Save"/>: the change is answered, nothing written.
+    /// value. Without <see cref="Save"/>: the change is answered, nothing written. With <see cref="Action"/>: a
+    /// parameter added with those properties, or taken away.
     /// </summary>
     [DataContract]
     public sealed class ParameterRequest
     {
+        /// <summary>A new parameter, with the properties given.</summary>
+        public const string Add = "Add";
+
+        /// <summary>Takes the parameter away; refused while a dataset is bound to it.</summary>
+        public const string Remove = "Remove";
+
         [DataMember(Order = 1)]
         public string Report { get; set; }
 
@@ -47,5 +54,13 @@ namespace D365SSRSTool.Contracts
 
         [DataMember(Order = 10)]
         public bool Save { get; set; }
+
+        /// <summary><see cref="Add"/> or <see cref="Remove"/>; null: the parameter's properties are changed.</summary>
+        [DataMember(Order = 11, EmitDefaultValue = false)]
+        public string Action { get; set; }
+
+        /// <summary>The type of a new parameter (<c>System.Boolean</c>...); null or empty: a text.</summary>
+        [DataMember(Order = 12, EmitDefaultValue = false)]
+        public string DataType { get; set; }
     }
 }

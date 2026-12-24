@@ -1,0 +1,26 @@
+<UserControl x:Class="D365SSRSTool.Controls.DataSetPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:D365SSRSTool.Core.ViewModels;assembly=D365SSRSTool.Core">
+    <!-- What a new dataset reads (NewDataSetViewModel): asked for by the dialogs of a new dataset and of a new report. -->
+    <StackPanel>
+        <DockPanel Margin="0,0,0,6">
+            <TextBlock Text="Reads" Style="{StaticResource MutedText}" Width="90" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{x:Static vm:DataSetKind.All}" SelectedItem="{Binding Kind}" Width="200" HorizontalAlignment="Left" />
+        </DockPanel>
+        <DockPanel Margin="0,0,0,2">
+            <TextBlock Text="Source" Style="{StaticResource MutedText}" Width="90" VerticalAlignment="Center" />
+            <TextBox x:Name="SourceBox" Text="{Binding Source, UpdateSourceTrigger=PropertyChanged}" TextChanged="SourceBox_TextChanged"
+                     PreviewKeyDown="SourceBox_PreviewKeyDown" ToolTip="{Binding Kind.Hint}" />
+        </DockPanel>
+        <ListBox x:Name="SourceList" Margin="90,0,0,2" Height="112" ItemsSource="{Binding Sources}" SelectionChanged="SourceList_SelectionChanged"
+                 ToolTip="What the application has with the text typed: pick one." />
+        <TextBlock Margin="92,0,0,8" Style="{StaticResource MutedText}" TextWrapping="Wrap" MinHeight="16" Text="{Binding SearchNote}" />
+        <DockPanel Margin="0,0,0,6">
+            <TextBlock Text="Name" Style="{StaticResource MutedText}" Width="90" VerticalAlignment="Center" />
+            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="The dataset's name in the report: a letter first, then letters, digits or _." />
+        </DockPanel>
+        <CheckBox Margin="90,0,0,4" Content="Dynamic filters" IsChecked="{Binding DynamicFilters}" IsEnabled="{Binding CanFilter}"
+                  ToolTip="Adds the hidden parameter through which the report dialog passes the query with the ranges the user changed: for a query, or a data provider class with SRSReportQuery. Visual Studio leaves it off." />
+    </StackPanel>
+</UserControl>

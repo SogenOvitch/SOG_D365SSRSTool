@@ -34,6 +34,9 @@ public sealed record ExpressionSlot(string Group, string Name, IReadOnlyList<Slo
     /// <summary>A size when it is a constant (1pt, 0.25in): checked before it is written.</summary>
     public bool IsSize { get; init; }
 
+    /// <summary>The constants it takes (<c>Left</c>, <c>Center</c>...); null: any.</summary>
+    public IReadOnlyList<string>? Values { get; init; }
+
     /// <summary>Kept when emptied (a text run's Value): an empty value is written, not taken away.</summary>
     public bool KeepWhenEmpty { get; init; }
 

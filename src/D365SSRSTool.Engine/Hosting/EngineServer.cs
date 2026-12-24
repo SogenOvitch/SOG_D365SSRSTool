@@ -40,13 +40,29 @@ namespace D365SSRSTool.Engine.Hosting
                 deployFolder);
             // Restores and parameter changes read and write a copy of the report file in a folder of this process.
             string restoreFolder = Path.Combine(Path.GetTempPath(), "D365SSRSTool", "restore", Process.GetCurrentProcess().Id.ToString());
-            ReportWorkspaceFactory workspace = (file, report, folder) => new ScratchReportWorkspace(file, report, folder, (axReport, dataSets) =>
+            ScratchReportWorkspace.Restoration restoration = (axReport, dataSets) =>
             {
                 MetaModelUtils.Init(packagesFolder);   // the data provider classes, queries and enums are read from the metadata
-                return ReportRefresher.WithRestoredDataSets(axReport, MetaModelUtils.ServiceProvider, dataSets);
-            });
+                try
+                {
+                    return ReportRefresher.WithRestoredDataSets(axReport, MetaModelUtils.ServiceProvider, dataSets);
+                }
+                catch (Exception ex) when (ex.GetType().Name == "MetadataServiceException")
+                {
+                    // Only queries ask it (MetadataClientOutOfProcess), in Visual Studio too.
+                    Console.Error.WriteLine(ex);
+                    throw new InvalidOperationException("A query's fields are read through the AOS, as in Visual Studio, and it does not answer: start it (the AOSService site), then try again.", ex);
+                }
+            };
+            ReportWorkspaceFactory workspace = (file, report, folder) => new ScratchReportWorkspace(file, report, folder, restoration);
             var restorer = new DataSetRestorer(workspace, restoreFolder);
             var parameters = new ParameterEditor(workspace, restoreFolder);
+            var creator = new ReportCreator((request, folder, changes) => ReportCreator.Build(request, folder, changes, restoration), restoreFolder);
+            SourcesResponse Sources(SourcesRequest request)
+            {
+                MetaModelUtils.Init(packagesFolder);
+                return DataSetSources.Find(request ?? new SourcesRequest());
+            }
 
             using (var preview = new PreviewService(packagesFolder))
             {
@@ -73,7 +89,7 @@ namespace D365SSRSTool.Engine.Hosting
                     }
 
                     if (request.Command == EngineRequest.QuitCommand) break;
-                    Send(protocol, Handle(request, preview, deployer, restorer, parameters, protocol));
+                    Send(protocol, Handle(request, preview, deployer, restorer, parameters, creator, Sources, protocol));
                 }
             }
             try
@@ -89,7 +105,7 @@ namespace D365SSRSTool.Engine.Hosting
         }
 
         private static EngineResponse Handle(EngineRequest request, PreviewService preview, ReportDeployer deployer, DataSetRestorer restorer,
-                                             ParameterEditor parameters, TextWriter protocol)
+                                             ParameterEditor parameters, ReportCreator creator, Func<SourcesRequest, SourcesResponse> sources, TextWriter protocol)
         {
             // The slow steps go out as they start (the app shows them); the answer follows them.
             void Progress(string step) => Send(protocol, new EngineResponse { Id = request.Id, Kind = EngineResponse.ProgressKind, Message = step });
@@ -109,6 +125,10 @@ namespace D365SSRSTool.Engine.Hosting
                         return new EngineResponse { Id = request.Id, Kind = EngineResponse.ResultKind, Restoration = restorer.Restore(request.Restore, Progress) };
                     case EngineRequest.ParameterCommand:
                         return new EngineResponse { Id = request.Id, Kind = EngineResponse.ResultKind, ParameterEdit = parameters.Edit(request.Parameter, Progress) };
+                    case EngineRequest.CreateCommand:
+                        return new EngineResponse { Id = request.Id, Kind = EngineResponse.ResultKind, Creation = creator.Create(request.Create, Progress) };
+                    case EngineRequest.SourcesCommand:
+                        return new EngineResponse { Id = request.Id, Kind = EngineResponse.ResultKind, Sources = sources(request.Sources) };
                     default:
                         return Error(request.Id, "Unknown command: " + request.Command);
                 }

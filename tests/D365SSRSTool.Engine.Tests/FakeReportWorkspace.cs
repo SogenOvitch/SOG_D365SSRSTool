@@ -16,11 +16,24 @@ namespace D365SSRSTool.Engine.Tests
         public IReadOnlyList<string> DataSetNames { get; } = ["Lines", "Header"];
         public List<IList<string>> Restores { get; } = [];
         public List<ParameterRequest> Edits { get; } = [];
+        public List<string> DataSetEdits { get; } = [];
         public bool Disposed { get; private set; }
 
         public List<RestoreChange> Restore(IList<string> dataSets)
         {
             Restores.Add(dataSets);
+            return changes;
+        }
+
+        public List<RestoreChange> AddDataSet(NewDataSet dataSet)
+        {
+            DataSetEdits.Add($"add {dataSet.Name} from {dataSet.Source}");
+            return changes;
+        }
+
+        public List<RestoreChange> RemoveDataSet(string name)
+        {
+            DataSetEdits.Add("remove " + name);
             return changes;
         }
 

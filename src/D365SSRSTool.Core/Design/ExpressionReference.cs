@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Text;
 using D365KnowledgeBase.Devbox;
+using D365KnowledgeBase.Reports;
 using Microsoft.VisualBasic;
 
 namespace D365SSRSTool.Core.Design;
@@ -9,12 +10,44 @@ namespace D365SSRSTool.Core.Design;
 /// <summary>One entry of the expression reference: what to insert, its syntax and what it does.</summary>
 public sealed record ExpressionItem(string Name, string Syntax, string Description, string Insert)
 {
+    /// <summary>A value of the property edited (<c>Center</c>, <c>SteelBlue</c>): alone it is the whole value, in an expression a text.</summary>
+    public bool IsValue { get; init; }
+
+    /// <summary>An HTML tag (<see cref="Insert"/>) closed by this after the text selected; null for anything else.</summary>
+    public string? Closing { get; init; }
+
+    /// <summary>The color to show beside the name; null when it is none.</summary>
+    public string? Color { get; init; }
+
+    /// <summary>
+    /// The text of the expression box with this item put over its selection, and where the caret goes: a value replaces a
+    /// constant whole and is quoted inside an expression; a tag goes around the text selected, its quotes doubled in an
+    /// expression; anything else in an empty box starts an expression.
+    /// </summary>
+    public (string Text, int Caret) InsertInto(string text, int start, int length)
+    {
+        if (Closing is not null)
+        {
+            string opening = RdlExpression.IsExpression(text) ? Insert.Replace("\"", "\"\"", StringComparison.Ordinal) : Insert;
+            string inside = text.Substring(start, length);
+            return (text.Remove(start, length).Insert(start, opening + inside + Closing), start + opening.Length + inside.Length);
+        }
+        if (IsValue && !RdlExpression.IsExpression(text)) return (Insert, Insert.Length);
+        string inserted = !IsValue ? (text.Length == 0 ? "=" : string.Empty) + Insert
+                        : RdlExpression.IsExpression(Insert) ? Insert[1..]
+                        : "\"" + Insert + "\"";
+        return (text.Remove(start, length).Insert(start, inserted), start + inserted.Length);
+    }
+
     public override string ToString() => Name;
 }
 
 /// <summary>A category of the reference, as the SSRS expression dialog lists them ("Common Functions" / "Text").</summary>
 public sealed record ExpressionCategory(string Group, string Name, IReadOnlyList<ExpressionItem> Items)
 {
+    /// <summary>What the property edited takes (its values, the tags of an HTML text), listed first.</summary>
+    public bool IsValues { get; init; }
+
     public string Title => Group.Length == 0 ? Name : Group + " / " + Name;
     public override string ToString() => Title;
 }
@@ -110,6 +143,28 @@ public static class ExpressionReference
     };
 
     // ================= The catalogue =================
+
+    /// <summary>
+    /// The HTML tags SSRS reads in a text whose <c>MarkupType</c> is <c>HTML</c>
+    /// (learn.microsoft.com, "Import HTML into a report"); it leaves out any other.
+    /// </summary>
+    public static ExpressionCategory HtmlTags { get; } = new("", "HTML tags",
+    [
+        Tag("b", "Bold text."), Tag("i", "Italic text."), Tag("u", "Underlined text."), Tag("s", "Text struck through."),
+        Tag("font", "The color, the font and the size (1 to 7) of the text inside.", " color=\"#1F4E79\" face=\"Segoe UI\" size=\"3\""),
+        Tag("span", "The style of the text inside. SSRS reads text-align, text-indent, font-family, font-size (in, cm, mm, pt or pc), color, padding and font-weight.", " style=\"color: #1F4E79; font-size: 10pt\""),
+        Tag("a", "A link, to an address.", " href=\"https://\""),
+        Tag("p", "A paragraph." + Alone), Tag("div", "A block of text." + Alone, " style=\"text-align: right\""),
+        Tag("h1", "A heading, from h1 to h6." + Alone), Tag("h2", "A heading." + Alone), Tag("h3", "A heading." + Alone),
+        Tag("ul", "A list with bullets, each entry in <li>." + Alone, closing: "</li></ul>", opened: "<ul><li>"),
+        Tag("ol", "A numbered list, each entry in <li>." + Alone, closing: "</li></ol>", opened: "<ol><li>"),
+        Tag("li", "An entry of a list." + Alone),
+    ]) { IsValues = true };
+
+    private const string Alone = " Read only when the HTML is the only text of the textbox: beside other texts, block tags are left out.";
+
+    private static ExpressionItem Tag(string name, string description, string attributes = "", string? closing = null, string? opened = null) =>
+        new($"<{name}>", (opened ?? $"<{name}{attributes}>") + "..." + (closing ?? $"</{name}>"), description, opened ?? $"<{name}{attributes}>") { Closing = closing ?? $"</{name}>" };
 
     private static readonly (string Name, string Type, string Description)[] Constants =
     [

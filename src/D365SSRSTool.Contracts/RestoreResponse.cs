@@ -34,6 +34,7 @@ namespace D365SSRSTool.Contracts
     [DataContract]
     public sealed class RestoreChange
     {
+        public const string DataSetArea = "Dataset";
         public const string FieldArea = "Field";
         public const string DataSetParameterArea = "Dataset parameter";
         public const string ReportParameterArea = "Report parameter";
@@ -42,7 +43,7 @@ namespace D365SSRSTool.Contracts
         public const string Removed = "Removed";
         public const string Changed = "Changed";
 
-        /// <summary><see cref="FieldArea"/>, <see cref="DataSetParameterArea"/> or <see cref="ReportParameterArea"/>.</summary>
+        /// <summary><see cref="DataSetArea"/>, <see cref="FieldArea"/>, <see cref="DataSetParameterArea"/> or <see cref="ReportParameterArea"/>.</summary>
         [DataMember(Order = 1)]
         public string Area { get; set; }
 

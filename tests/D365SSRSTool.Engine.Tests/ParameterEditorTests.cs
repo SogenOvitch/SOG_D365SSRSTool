@@ -133,6 +133,8 @@ namespace D365SSRSTool.Engine.Tests
             public string ReportName => "Invoice";
             public IReadOnlyList<string> DataSetNames => [];
             public List<RestoreChange> Restore(IList<string> dataSets) => throw new NotSupportedException();
+            public List<RestoreChange> AddDataSet(NewDataSet dataSet) => throw new NotSupportedException();
+            public List<RestoreChange> RemoveDataSet(string name) => throw new NotSupportedException();
             public List<RestoreChange> EditParameter(ParameterRequest edit) => throw new ArgumentException("Invoice has no report parameter ShowTotals.");
             public byte[] SaveChanged() => throw new InvalidOperationException("Nothing was restored or changed.");
             public void Dispose() { }

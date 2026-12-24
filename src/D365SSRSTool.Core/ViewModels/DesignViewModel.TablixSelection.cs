@@ -44,12 +44,24 @@ public sealed partial class DesignViewModel
         return cells;
     }
 
-    /// <summary>Selects the cells between two items filling body cells of the same tablix (Shift+click); false when they do not.</summary>
+    /// <summary>Selects the cells between two items filling body cells, or corner cells, of the same tablix (Shift+click); false when they do not.</summary>
     public bool SelectCellRange(RdlReportItem anchor, RdlReportItem to)
     {
+        if (SelectCornerRange(anchor, to)) return true;
         if (CellOf(anchor) is not { } a || CellOf(to) is not { } b || a.Tablix.Element != b.Tablix.Element) return false;
         SelectCells(a.Tablix, a.Row, a.Column, b.Row, b.Column);
         Status = $"{SelectedItems.Count} cells of {a.Tablix.Name} selected.";
+        return true;
+    }
+
+    private bool SelectCornerRange(RdlReportItem anchor, RdlReportItem to)
+    {
+        if (anchor.Parent?.AsTablix() is not { CornerRows: { Count: > 0 } rows } || to.Parent?.Element != anchor.Parent.Element) return false;
+        List<RdlTablixCell> cells = [.. rows.SelectMany(r => r).Where(c => c.Content is not null)];
+        if (cells.FirstOrDefault(c => c.Content!.Element == anchor.Element) is not { } a || cells.FirstOrDefault(c => c.Content!.Element == to.Element) is not { } b) return false;
+        SetSelection([.. cells.Where(c => c.Row >= Math.Min(a.Row, b.Row) && c.Row <= Math.Max(a.Row, b.Row)
+                                          && c.Column >= Math.Min(a.Column, b.Column) && c.Column <= Math.Max(a.Column, b.Column)).Select(c => c.Content!)]);
+        Status = $"{SelectedItems.Count} corner cells of {anchor.Parent.Name} selected.";
         return true;
     }
 

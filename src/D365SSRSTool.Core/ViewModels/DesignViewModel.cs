@@ -50,7 +50,7 @@ public sealed partial class DesignViewModel : ObservableObject
     {
         _labels = labels;
         Activities = activities ?? new ActivityTracker();
-        Reference = new ExpressionReferenceViewModel { OfReport = ReportCategories, Links = LinkCategory };
+        Reference = new ExpressionReferenceViewModel { OfReport = ReportCategories, Links = LinkCategory, OfProperty = ValueCategory };
         OutlineSearch = new TreeSearch<OutlineNode>(() => Outline, n => n.Children, n => n.Parent, OutlineTexts);
         DataSearch = new TreeSearch<DataNode>(() => Data, n => n.Children, n => n.Parent,
                                               n => n.Kind == DataNodeKind.Folder ? [n.Name, n.Detail] : [n.Name]);
@@ -116,7 +116,7 @@ public sealed partial class DesignViewModel : ObservableObject
     public partial string? Message { get; private set; } = "Select a report in the list.";
 
     [ObservableProperty]
-    public partial string Status { get; private set; } = string.Empty;
+    public partial string Status { get; internal set; } = string.Empty;
 
     [ObservableProperty]
     public partial bool IsLoading { get; private set; }
@@ -198,6 +198,10 @@ public sealed partial class DesignViewModel : ObservableObject
     public string DisplayText(string value) =>
         RdlExpression.DisplayText(value, ShowExpressions, ShowLabelText && _labelsRead ? LabelTextRead : null);
 
+    /// <summary>What the surface shows for a piece of a textbox: its value (<see cref="DisplayText(string)"/>), or, for an expression, the label of its placeholder.</summary>
+    public string DisplayText(RdlTextRun run) =>
+        DisplayText(run.Value) is var shown && shown == RdlExpression.Placeholder && RdlItems.PathText(run.Element, "Label")?.Trim() is { Length: > 0 } label ? $"\u00AB{label}\u00BB" : shown;
+
     private string? LabelTextRead(string labelId) => _labelTexts.TryGetValue(labelId, out string? text) ? text : null;
 
     /// <summary>Reads the report's designs and shows its first precision design. Null clears the pane.</summary>
@@ -276,6 +280,7 @@ public sealed partial class DesignViewModel : ObservableObject
 
         _openedText = text;
         Document = document;
+        _styles = null;
         Layout = DesignLayout.Build(sections[0]);
         _uses = document.Expressions().ToList();
         BuildOutline(document);
@@ -578,7 +583,7 @@ public sealed partial class DesignViewModel : ObservableObject
 
     // What the outline is built from, in document order: the items, and each tablix's groups as their nodes show them.
     private static List<(XmlElement Element, string Shown)> OutlineItems(RdlDocument document) =>
-        [.. document.AllItems().SelectMany(i => new[] { (i.Element, string.Empty) }
+        [.. document.AllItems().SelectMany(i => new[] { (i.Element, i.Name) }
             .Concat(i.Kind == "Tablix" ? TablixGroup.In(i).Select(g => (g.Member.Element, $"{g.Name} {g.Kind}")) : []))];
 
     private void BuildData(RdlDocument document)
@@ -672,9 +677,9 @@ public sealed partial class DesignViewModel : ObservableObject
 
     private IEnumerable<PropertyRow> DescribeItem(RdlReportItem item)
     {
-        const string General = "General", Text = "Text", Style = "Style";
+        const string General = "General", Style = "Style";
         yield return new PropertyRow(General, "Kind", item.Kind);
-        yield return new PropertyRow(General, "Name", item.Name);
+        yield return new PropertyRow(General, "Name", item.Name) { RemoveWhenEmpty = false, Set = text => RenameItem(item, text) };
         yield return new PropertyRow(General, "Area", new LayoutBand(item.Area, default).Title);
 
         bool inCell = Layout?.Find(item)?.InCell == true;
@@ -698,23 +703,7 @@ public sealed partial class DesignViewModel : ObservableObject
             yield return new PropertyRow(General, "Dataset", item.IsDataRegion ? dataSet : $"{dataSet} (from {DataRegionOf(item)?.Name})");
         }
 
-        foreach (RdlTextRun run in item.TextRuns)
-        {
-            XmlElement? paragraph = run.Element.ParentNode?.ParentNode as XmlElement;      // TextRun < TextRuns < Paragraph
-            yield return new PropertyRow(Text, $"Paragraph {run.Paragraph + 1}", run.Value)
-                { Owner = run.Element, Path = "Value", AllowsExpression = true, RemoveWhenEmpty = false };
-            yield return new PropertyRow(Text, "  Font", Font(run.Style));
-            yield return new PropertyRow(Text, "  FontSize", run.Style.Raw("FontSize") ?? "")
-                { Owner = run.Element, Path = "Style/FontSize", IsSize = true, AllowsExpression = true };
-            yield return new PropertyRow(Text, "  FontWeight", run.Style.Raw("FontWeight") ?? "")
-                { Owner = run.Element, Path = "Style/FontWeight", AllowsExpression = true };
-            yield return new PropertyRow(Text, "  Color", run.Style.Raw("Color") ?? "")
-                { Owner = run.Element, Path = "Style/Color", AllowsExpression = true };
-            yield return new PropertyRow(Text, "  Format", run.Style.Raw("Format") ?? "")
-                { Owner = run.Element, Path = "Style/Format", AllowsExpression = true };
-            yield return new PropertyRow(Text, "  TextAlign", run.ParagraphStyle.Raw("TextAlign") ?? "")
-                { Owner = paragraph, Path = paragraph is null ? null : "Style/TextAlign", AllowsExpression = true };
-        }
+        foreach (PropertyRow row in TextRows(item)) yield return row;
 
         if (item.Kind == "Tablix" && item.AsTablix() is { } tablix)
         {
@@ -736,18 +725,19 @@ public sealed partial class DesignViewModel : ObservableObject
         if (item.Kind == "Subreport" && item.Property("ReportName") is { } report)
             yield return new PropertyRow(item.Kind, "ReportName", report) { Owner = item.Element, Path = "ReportName", RemoveWhenEmpty = false };
 
+        foreach (PropertyRow row in BehaviourRows([item])) yield return row;
+
         RdlStyle style = item.Style;
-        foreach (string name in new[] { "BackgroundColor", "VerticalAlign", "PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom" })
-        {
-            yield return new PropertyRow(Style, name, style.Raw(name) ?? "")
-                { Owner = item.Element, Path = "Style/" + name, IsSize = name.StartsWith("Padding", StringComparison.Ordinal), AllowsExpression = true };
-        }
+        foreach (string name in BoxStyles) yield return StyleRow(Style, name, name, item.Element, style);
         foreach (RdlSide side in Enum.GetValues<RdlSide>())
         {
             RdlBorder border = style.Border(side);
             if (border.IsVisible) yield return new PropertyRow(Style, $"Border {side}", border.ToString());
         }
     }
+
+    private static readonly string[] RunStyles = ["FontFamily", "FontSize", "FontWeight", "FontStyle", "TextDecoration", "Color", "Format"];
+    private static readonly string[] BoxStyles = ["BackgroundColor", "VerticalAlign", "PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom"];
 
     // ", hidden: =Fields!..." after a tablix's row or column that has a condition: it is edited on the row itself (its bar).
     private static string HiddenNote(IReadOnlyList<RdlTablixMember> leaves, int index) =>
