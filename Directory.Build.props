@@ -2,7 +2,7 @@
 
   <!-- For every project. The version is the one the window title and the files show, and the release zip is named after. -->
   <PropertyGroup>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <Product>D365SSRSTool</Product>
     <Authors>Thomas LO&#203;B</Authors>
     <Copyright>Copyright (c) 2026 Thomas LO&#203;B</Copyright>
