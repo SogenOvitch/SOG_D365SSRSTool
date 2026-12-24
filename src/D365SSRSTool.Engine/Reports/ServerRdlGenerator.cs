@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using D365KnowledgeBase.Reports;
 using D365SSRSTool.Engine.Metadata;
 using Microsoft.Dynamics.AX.Metadata.Core.MetaModel;          // RdlGenerationModes
 using Microsoft.Dynamics.AX.Metadata.MetaModel;               // AxReport, ModelInfo
@@ -113,6 +114,7 @@ namespace D365SSRSTool.Engine.Reports
             Directory.CreateDirectory(outputFolder);
             DateTime started = DateTime.UtcNow.AddSeconds(-1);
             var replaced = new List<KeyValuePair<AxReportPrecisionDesign, string>>();
+            var added = new List<AxReportEmbeddedImage>();
             try
             {
                 foreach (AxReportPrecisionDesign design in report.Designs.OfType<AxReportPrecisionDesign>())
@@ -120,6 +122,7 @@ namespace D365SSRSTool.Engine.Reports
                     if (designTexts == null || !designTexts.TryGetValue(design.Name, out string text)) continue;
                     replaced.Add(new KeyValuePair<AxReportPrecisionDesign, string>(design, design.Text));
                     design.Text = text;
+                    added.AddRange(AddImages(report, text));
                 }
                 foreach (string name in designTexts?.Keys ?? Enumerable.Empty<string>())
                 {
@@ -134,6 +137,7 @@ namespace D365SSRSTool.Engine.Reports
             {
                 // The provider may hand out the same object again: it keeps the saved text.
                 foreach (KeyValuePair<AxReportPrecisionDesign, string> design in replaced) design.Key.Text = design.Value;
+                foreach (AxReportEmbeddedImage image in added) report.EmbeddedImages.Remove(image);
             }
 
             foreach (AxReportDesign design in report.Designs)
@@ -151,6 +155,23 @@ namespace D365SSRSTool.Engine.Reports
                 if (item.Severity == Severity.Error || item.Severity == Severity.Fatal) result.ErrorCount++;
             }
             return result;
+        }
+
+        /// <summary>
+        /// The pictures an edited design embeds and the report has not, added to the report's as a save does: the
+        /// generator writes the report's into the RDL and drops the design's own.
+        /// </summary>
+        private static List<AxReportEmbeddedImage> AddImages(AxReport report, string rdl)
+        {
+            var added = new List<AxReportEmbeddedImage>();
+            foreach (RdlEmbeddedImage image in RdlDocument.Parse(rdl).EmbeddedImages)
+            {
+                if (image.Data == null || report.EmbeddedImages.Any(i => string.Equals(i.Name, image.Name, StringComparison.OrdinalIgnoreCase))) continue;
+                var copy = new AxReportEmbeddedImage { Name = image.Name, MimeType = image.MimeType, Base64Data = Convert.ToBase64String(image.Data) };
+                report.EmbeddedImages.Add(copy);
+                added.Add(copy);
+            }
+            return added;
         }
 
         /// <summary>

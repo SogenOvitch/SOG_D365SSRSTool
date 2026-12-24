@@ -607,6 +607,7 @@ public partial class MainWindow : Window
         FillSelectMenu(design);
         foreach (Control item in AddGroupMenu.Items.OfType<Control>())
             item.Visibility = only is null || item.Tag is string tag && tag.StartsWith(only + ",", StringComparison.Ordinal) ? Visibility.Visible : Visibility.Collapsed;
+        ImageFileMenu.Visibility = design.CanSetImageFile ? Visibility.Visible : Visibility.Collapsed;
         RemoveItemMenu.Visibility = CutItemMenu.Visibility = any && !cell ? Visibility.Visible : Visibility.Collapsed;
         RemoveItemMenu.Header = design.SelectedItems.Count > 1 ? $"Remove {design.SelectedItems.Count} items" : $"Remove {design.SelectedItem?.Name}";
         ClipboardSeparator.Visibility = CopyItemMenu.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
@@ -661,6 +662,12 @@ public partial class MainWindow : Window
                 Add($"{char.ToUpperInvariant(line[0])}{line[1..]} {at + 1}", () => design.SelectLines(cell.Tablix, axis, at, at));
                 Add($"The cells of {line} {at + 1}", () => design.SelectTablixBands(cell.Tablix, axis, at, at));
             }
+    }
+
+    // The picture of a file, embedded in the report, in the image selected.
+    private void ImageFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (PictureDialog.Ask(this) is { } path) _viewModel.Design.SetImageFile(path);
     }
 
     // Copy, cut and paste of the items selected: their RDL goes on the clipboard as text (ReportItemsClip), so another
@@ -1038,6 +1045,12 @@ public partial class MainWindow : Window
     {
         _ = _viewModel.Design.Reference.LoadAsync();
         _viewModel.Design.PrefetchLabelFiles();
+    }
+
+    // The category kept from another item may have moved in the list: shown.
+    private void ReferenceCategories_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox { SelectedItem: { } category } list) list.ScrollIntoView(category);
     }
 
     private void InsertReference_Click(object sender, RoutedEventArgs e) => InsertReference();

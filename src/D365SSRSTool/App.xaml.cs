@@ -34,7 +34,9 @@ public partial class App : Application
         // [--arrange AlignLefts|AlignCenters|...|SameSize|SpaceAcross|SpaceDown|BringToFront|SendToBack]... (the selection arranged)
         // [--data <field or parameter>]
         // [--find <outline search>] [--find-data <report data search>] [--edit <property>=<value>] [--remove]
-        // [--tablix Row|Column,Before|After[,Outside] or Row|Column,Delete] [--edit-expression] [--save]
+        // [--tablix Row|Column,Before|After[,Outside] or Row|Column,Delete] [--save]
+        // [--edit-expression [--reference <search>] [--reference-category <title>]] (the expression editor's list searched, or one
+        // of its categories shown; either opens the editor),
         // [--restore <dataset> or * [--write-restore]] (the dataset Restore computed, its changes saved as <name>-restore.png;
         // written instead with --write-restore),
         // [--parameter <name> [--parameter-set <property>=<value>]... [--write-parameter]] (the parameter dialog, saved as
@@ -363,10 +365,11 @@ public partial class App : Application
             window.ShowDropTarget(design.DropTarget(hovered.Node, hovered.X, hovered.Y));
         if (Argument(args, "--drop-table") is { } table && DropArgument(design, table) is { Node.IsDataSet: true } tableAt)
             design.DropData(tableAt.Node, tableAt.X, tableAt.Y);                // asked for its fields (AddForCapture), or refused in the status bar
-        if (args.Contains("--edit-expression", StringComparer.OrdinalIgnoreCase) || Argument(args, "--reference") is not null)
+        if (args.Contains("--edit-expression", StringComparer.OrdinalIgnoreCase) || Argument(args, "--reference") is not null || Argument(args, "--reference-category") is not null)
         {
             await window.ShowExpressionEditorAsync();
             if (Argument(args, "--reference") is { } search) design.Reference.Search = search;
+            if (Argument(args, "--reference-category") is { } title) design.Reference.SelectedCategory = design.Reference.Categories.FirstOrDefault(c => c.Title == title);
         }
         if (args.Contains("--save", StringComparer.OrdinalIgnoreCase)) await design.SaveAsync();
         if (Argument(args, "--restore") is { } restore && await design.ComputeRestoreAsync(restore == "*" ? null : restore) is { Succeeded: true } computed)

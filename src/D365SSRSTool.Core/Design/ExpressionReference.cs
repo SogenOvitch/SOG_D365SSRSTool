@@ -76,7 +76,7 @@ public static class ExpressionReference
 
     private static readonly HashSet<Type> Plain = [typeof(double), typeof(string), typeof(object), typeof(DateTime)];
 
-    private static string VbSignature(MethodInfo method)
+    internal static string VbSignature(MethodInfo method)
     {
         var text = new StringBuilder(method.Name).Append('(');
         ParameterInfo[] parameters = method.GetParameters();

@@ -254,16 +254,34 @@ public sealed partial class DesignViewModel
                 changes.Add(change);
         }
 
-        List<LayoutRect> inBand = layout.Boxes.Where(b => b.Item.Area == band.Area).Select(b => b.Rect.Normalized).ToList();
-        if (height != 0) Resize(element, "Height", band.Rect.Height, height, inBand.Count == 0 ? 0 : inBand.Max(r => r.Bottom) - band.Rect.Y);
-        if (width != 0 && part == DesignPart.Body)
-            Resize(section.Element, "Width", layout.Width, width, layout.Boxes.Count == 0 ? 0 : layout.Boxes.Max(b => b.Rect.Normalized.Right));
+        if (height != 0) Resize(element, "Height", band.Rect.Height, height, LowestIn(layout, band).Reach);
+        if (width != 0 && part == DesignPart.Body) Resize(section.Element, "Width", layout.Width, width, WidestIn(layout).Reach);
         if (changes.Count == 0) return null;
 
         SelectedPart = part;
         Do(new DesignEdit($"{(width != 0 && height != 0 ? "Size" : width != 0 ? "Width" : "Height")} of {PartTitle(part)}", changes));
         Status += FitNote();
         return null;
+    }
+
+    // The item that reaches furthest down a band, or across the body, and how far, in inches from its top or left; 0 without items.
+    private static (string Item, double Reach) LowestIn(DesignLayout layout, LayoutBand band) =>
+        Furthest(layout.Boxes.Where(b => b.Item.Area == band.Area), b => b.Rect.Normalized.Bottom - band.Rect.Y);
+
+    private static (string Item, double Reach) WidestIn(DesignLayout layout) => Furthest(layout.Boxes, b => b.Rect.Normalized.Right);
+
+    private static (string Item, double Reach) Furthest(IEnumerable<LayoutBox> boxes, Func<LayoutBox, double> reach) =>
+        boxes.Where(b => !b.InCell).Select(b => (b.Item.Name, reach(b))).DefaultIfEmpty((string.Empty, 0)).MaxBy(b => b.Item2);
+
+    // Why a size typed for the band selected cannot be: its items reach past it, and Visual Studio would move them (it
+    // writes negative positions). One already too small may stay so, or grow a little. Null when it can.
+    private string? TooSmallFor(DesignPart part, string name, RdlSize typed)
+    {
+        if (part == DesignPart.Page || name is not ("Height" or "Width") || Layout is not { } layout || BandOf(part) is not { } band) return null;
+        ((string item, double reach), double current) = name == "Height" ? (LowestIn(layout, band), band.Rect.Height) : (WidestIn(layout), layout.Width);
+        return typed.Inches >= Math.Min(reach, current) - 1e-6
+            ? null
+            : $"{name}: {item} reaches {SizeText.Format(reach, typed.Unit, up: true)} {(name == "Height" ? "down" : "across")}. Give at least that, or move it first.";
     }
 
     /// <summary>

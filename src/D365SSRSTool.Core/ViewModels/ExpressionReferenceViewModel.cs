@@ -6,11 +6,13 @@ namespace D365SSRSTool.Core.ViewModels;
 /// <summary>
 /// The reference beside the expression editor: the categories of the SSRS expression dialog, the items of the one
 /// picked (or of all, matching <see cref="Search"/>), and the syntax and description of the item picked.
-/// Built on the first <see cref="LoadAsync"/>, off the UI thread (Visual Studio's help texts are read then).
+/// Built on the first <see cref="LoadAsync"/>, off the UI thread (Visual Studio's help texts are read then); those of
+/// the report shown (<see cref="OfReport"/>, its data, and <see cref="Links"/>) are read again at each <see cref="ReportChanged"/>.
 /// </summary>
 public sealed partial class ExpressionReferenceViewModel : ObservableObject
 {
     private readonly Func<IReadOnlyList<ExpressionCategory>> _build;
+    private IReadOnlyList<ExpressionCategory>? _fixed;
     private Task? _loading;
 
     public ExpressionReferenceViewModel()
@@ -25,18 +27,44 @@ public sealed partial class ExpressionReferenceViewModel : ObservableObject
     [ObservableProperty] public partial IReadOnlyList<ExpressionItem> Items { get; private set; } = [];
     [ObservableProperty] public partial ExpressionItem? SelectedItem { get; set; }
 
-    /// <summary>Filters every category's items by name or description; empty shows the category picked.</summary>
+    /// <summary>Filters every category's items by name, function or description; empty shows the category picked.</summary>
     [ObservableProperty] public partial string Search { get; set; } = "";
 
     /// <summary>Why there are no descriptions, when Visual Studio's report designer could not be read.</summary>
     [ObservableProperty] public partial string? Note { get; private set; }
 
+    /// <summary>The report's own categories (parameters, fields, datasets, variables), listed after the built-in fields; null: none.</summary>
+    public Func<IReadOnlyList<ExpressionCategory>>? OfReport { get; init; }
+
+    /// <summary>The links to D365's forms, listed last; null: none.</summary>
+    public Func<ExpressionCategory>? Links { get; init; }
+
     public Task LoadAsync() => _loading ??= LoadCoreAsync();
 
     private async Task LoadCoreAsync()
     {
-        Categories = await Task.Run(_build);
+        _fixed = await Task.Run(_build);
+        Compose();
         SelectedCategory = Categories.FirstOrDefault(c => c.Name == "Text") ?? Categories.FirstOrDefault();
+    }
+
+    /// <summary>Another report, or an expression on another dataset: its categories are read again, the choice kept by name.</summary>
+    public void ReportChanged()
+    {
+        if (_fixed is null) return;                 // the editor was never opened
+        (string? category, string? item) = (SelectedCategory?.Title, SelectedItem?.Name);
+        Compose();
+        SelectedCategory = Categories.FirstOrDefault(c => c.Title == category) ?? Categories.FirstOrDefault(c => c.Name == "Text") ?? Categories.FirstOrDefault();
+        Refresh();
+        SelectedItem = Items.FirstOrDefault(i => i.Name == item) ?? SelectedItem;
+    }
+
+    // As the dialog orders them: constants and built-in fields, the report's own, operators and functions.
+    private void Compose()
+    {
+        IReadOnlyList<ExpressionCategory> known = _fixed ?? [];
+        int before = known.TakeWhile(c => c.Group.Length == 0).Count();
+        Categories = [.. known.Take(before), .. OfReport?.Invoke() ?? [], .. known.Skip(before), .. Links is { } links ? [links()] : Array.Empty<ExpressionCategory>()];
     }
 
     private static string? _note;
@@ -60,6 +88,7 @@ public sealed partial class ExpressionReferenceViewModel : ObservableObject
             ? SelectedCategory?.Items ?? []
             : Categories.SelectMany(c => c.Items)
                         .Where(i => i.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
+                                    || i.Syntax.Split('(')[0].Contains(search, StringComparison.OrdinalIgnoreCase)     // not its arguments
                                     || i.Description.Contains(search, StringComparison.OrdinalIgnoreCase))
                         .DistinctBy(i => (i.Name, i.Syntax))
                         .OrderBy(i => !i.Name.StartsWith(search, StringComparison.OrdinalIgnoreCase))

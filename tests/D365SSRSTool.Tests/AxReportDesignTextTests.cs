@@ -158,4 +158,40 @@ public sealed class AxReportDesignTextTests : IDisposable
         }
         Assert.True(designs > 25, $"{designs} designs in {sample.Count} reports");
     }
+
+    private static IReadOnlyList<RdlEmbeddedImage> Images(params (string Name, string Data)[] images) =>
+        RdlDocument.Parse("<Report xmlns=\"http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition\"><EmbeddedImages>" +
+            string.Concat(images.Select(i => $"<EmbeddedImage Name=\"{i.Name}\"><MIMEType>image/png</MIMEType><ImageData>{i.Data}</ImageData></EmbeddedImage>")) +
+            "</EmbeddedImages></Report>").EmbeddedImages;
+
+    // As the metadata API writes one.
+    private static string Stored1(string name, string data) =>
+        "\r\n\t\t<AxReportEmbeddedImage xmlns=\"\">\r\n\t\t\t<Name xmlns=\"Microsoft.Dynamics.AX.Metadata.V2\">" + name +
+        "</Name>\r\n\t\t\t<Base64Data xmlns=\"Microsoft.Dynamics.AX.Metadata.V2\">" + data +
+        "</Base64Data>\r\n\t\t\t<MimeType xmlns=\"Microsoft.Dynamics.AX.Metadata.V2\">image/png</MimeType>\r\n\t\t</AxReportEmbeddedImage>";
+
+    [Theory]
+    [InlineData("")]                                  // no element at all
+    [InlineData("\r\n\t<EmbeddedImages />")]          // as a new report has it
+    public void The_first_pictures_go_after_the_designs(string none)
+    {
+        string plain = File("\n", Stored, Other);
+        string expected = plain.Replace("\t</Designs>", "\t</Designs>\r\n\t<EmbeddedImages>" + Stored1("logo", "AAEC") + Stored1("seal", "AwQF") + "\r\n\t</EmbeddedImages>");
+
+        string written = AxReportDesignText.AddImages(plain.Replace("\t</Designs>", "\t</Designs>" + none), Images(("logo", "AAEC"), ("seal", "AwQF")));
+
+        Assert.Equal(expected, written);
+        AxReportEmbeddedImageEntry logo = AxReportFile.Parse(written).EmbeddedImages[0];
+        Assert.Equal(("logo", "image/png"), (logo.Name, logo.MimeType));
+        Assert.Equal([0, 1, 2], logo.Data);
+    }
+
+    [Fact]
+    public void Only_the_pictures_the_report_has_not_are_added()
+    {
+        string file = AxReportDesignText.AddImages(File("\n", Stored, Other), Images(("logo", "AAEC")));
+        Assert.Same(file, AxReportDesignText.AddImages(file, Images(("LOGO", "AwQF"))));           // the report's own stays
+        Assert.Equal(file.Replace("\r\n\t</EmbeddedImages>", Stored1("seal", "AwQF") + "\r\n\t</EmbeddedImages>"),
+                     AxReportDesignText.AddImages(file, Images(("Logo", "BgcI"), ("seal", "AwQF"))));
+    }
 }

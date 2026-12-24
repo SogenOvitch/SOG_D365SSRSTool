@@ -250,7 +250,7 @@ public sealed partial class DesignViewModel
             if (element.LocalName == "DataSetName" && !_dataSetNames.ContainsKey(text)) Lack($"dataset {text}");
             if (element.LocalName == "Value" && element.ParentNode is XmlElement { LocalName: "Image" } image
                 && image.ChildNodes.OfType<XmlElement>().FirstOrDefault(c => c.LocalName == "Source")?.InnerText.Trim() == "Embedded"
-                && !RdlExpression.IsExpression(text) && document.FindEmbeddedImage(text) is null)
+                && !RdlExpression.IsExpression(text) && !EmbeddedPictures().Any(i => i.Name.Equals(text, StringComparison.OrdinalIgnoreCase)))
                 Lack($"image {text}");
             foreach (RdlReference reference in RdlExpression.References(text))
             {

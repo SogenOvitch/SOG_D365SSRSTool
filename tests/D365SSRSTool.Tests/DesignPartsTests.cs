@@ -144,6 +144,32 @@ public sealed class DesignPartsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_size_typed_for_a_band_holds_its_items()
+    {
+        DesignViewModel design = await OpenAsync();
+        design.SelectedPart = DesignPart.PageHeader;
+        Assert.Equal("Height: Logo reaches 0.25in down. Give at least that, or move it first.", design.EditProperty(Row(design, "Height"), "0.2in"));
+        Assert.Equal("Height: Logo reaches 0.635cm down. Give at least that, or move it first.", design.EditProperty(Row(design, "Height"), "0.5cm"));
+        Assert.False(design.HasUnsavedChanges);
+        Assert.Null(design.EditProperty(Row(design, "Height"), "0.25in"));
+
+        design.SelectedPart = DesignPart.Body;
+        Assert.StartsWith("Height: Note reaches 3.5in down.", design.EditProperty(Row(design, "Height"), "3in"));
+        Assert.StartsWith("Width: Rule reaches 6in across.", design.EditProperty(Row(design, "Width"), "5.9in"));
+        Assert.Null(design.EditProperty(Row(design, "Width"), "6in"));
+    }
+
+    [Fact]
+    public async Task A_band_too_small_when_opened_may_grow_a_little()
+    {
+        DesignViewModel design = await OpenAsync(Rdl.Replace("<Height>4in</Height>", "<Height>2in</Height>"));
+        design.SelectedPart = DesignPart.Body;
+        Assert.NotNull(design.EditProperty(Row(design, "Height"), "1.9in"));
+        Assert.Null(design.EditProperty(Row(design, "Height"), "2.5in"));
+        Assert.Equal("2.5in", Text(design, "//Body/Height"));
+    }
+
+    [Fact]
     public async Task A_band_is_sized_but_not_past_its_items()
     {
         DesignViewModel design = await OpenAsync();
@@ -205,7 +231,7 @@ public sealed class DesignPartsTests : IDisposable
         Assert.Equal("1.28125in", Page(design, "PageHeader/Height"));
 
         design.AddBand(DesignPart.PageFooter);                                       // selected once added
-        Assert.Null(design.AddItem("Image"));
+        Assert.True(DesignImageTests.Ask(design, "External", "https://example.com/logo.png").Add());
         Assert.Equal(RdlArea.PageFooter, design.SelectedItem!.Area);
         foreach (DesignPart part in new[] { DesignPart.Page, DesignPart.Body })
         {
@@ -224,8 +250,8 @@ public sealed class DesignPartsTests : IDisposable
             .Replace("<Line Name=\"Rule\">", "<Rectangle Name=\"Box\"><Top>3.3333in</Top><Left>5in</Left><Height>0.3333in</Height><Width>1.2in</Width></Rectangle><Line Name=\"Rule\">");
         DesignViewModel design = await OpenAsync(rdl);
         design.SelectedItem = design.Document!.FindItem("Box");
-        Assert.Null(design.AddItem("Image"));                                       // into the rectangle: 1in x 1in, past its bottom and the body's
-        Assert.Equal("Added Image Image1 to Box. Body is now 11.00659cm high to hold it.", design.Status);   // 4.3333in = 11.006582cm
+        Assert.True(DesignImageTests.Ask(design, "External", "https://example.com/logo.png").Add());                                       // into the rectangle: 1in x 1in, past its bottom and the body's
+        Assert.Equal("Added Image Image1 to Box: https://example.com/logo.png. Body is now 11.00659cm high to hold it.", design.Status);   // 4.3333in = 11.006582cm
         Assert.Equal("16.51cm", Text(design, "//ReportSection/Width"));
 
         design.SelectedItem = design.Document.FindItem("Rule");                       // 4in to 6in across: a rectangle of 2in fits

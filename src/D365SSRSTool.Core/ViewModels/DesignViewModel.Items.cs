@@ -27,7 +27,7 @@ public sealed partial class DesignViewModel
         if (Document is not { } document) return Refuse("Open a report first.");
         if (AddableKind.Find(kind) is not { } adding) return Refuse($"{kind} cannot be added here.");
         if (TargetFor(document, adding, out string? refusal) is not { } target) return Refuse(refusal!);
-        if (adding.IsDataRegion || adding.IsSubreport) return AskFor(document, adding, target);
+        if (adding.IsTablix || adding.Inputs.Length > 0) return AskFor(document, adding, target);
 
         string name = UniqueName(document, adding.Stem);
         bool inCell = target.Replaced is not null;
@@ -123,13 +123,14 @@ public sealed partial class DesignViewModel
     private static RdlArea AreaOf(DropPlace place) =>
         place.Scope?.Area ?? (Enum.TryParse(place.Container.LocalName, out RdlArea area) ? area : RdlArea.Body);
 
-    // Puts a new item where it was to go, its band grown to hold it, one undo step, and selects it. Returns what grew, for the status.
-    private string AddMade(RdlDocument document, AddTarget target, XmlElement element)
+    // Puts a new item where it was to go, its band grown to hold it, one undo step with what it needed first (the picture
+    // it shows, embedded), and selects it. Returns what grew, for the status.
+    private string AddMade(RdlDocument document, AddTarget target, XmlElement element, IReadOnlyList<RdlChange>? needed = null)
     {
         string name = element.GetAttribute("Name");
         List<RdlChange> changes = target.Replaced is { } replaced
-            ? [RdlChange.InsertElement(replaced.Element, element, after: true), RdlChange.RemoveElement(replaced.Element)]
-            : [AddTo(document, target.Place.Container, element)];
+            ? [.. needed ?? [], RdlChange.InsertElement(replaced.Element, element, after: true), RdlChange.RemoveElement(replaced.Element)]
+            : [.. needed ?? [], AddTo(document, target.Place.Container, element)];
         string grown = target.Replaced is null ? Grow(changes, [element]) : string.Empty;       // in a cell, it is as large as the cell
         Do(new DesignEdit($"{name} added", changes));
         SelectedItem = Document?.FindItem(name);

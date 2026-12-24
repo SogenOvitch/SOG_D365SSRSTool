@@ -15,7 +15,7 @@ public sealed record TextLook(string? FontFamily = null, string? FontSize = null
 public static class RdlItems
 {
     /// <summary>The report items <see cref="New"/> creates: those that read no dataset.</summary>
-    public static IReadOnlyList<string> Kinds { get; } = ["Textbox", "Rectangle", "Line", "Image"];
+    public static IReadOnlyList<string> Kinds { get; } = ["Textbox", "Rectangle", "Line"];
 
     /// <summary>
     /// A new item of <paramref name="kind"/> (<see cref="Kinds"/>) at <paramref name="top"/>, <paramref name="left"/>;
@@ -23,15 +23,9 @@ public static class RdlItems
     /// </summary>
     public static XmlElement New(XmlDocument xml, string ns, string kind, string name, string? top, string? left)
     {
-        void Place(XmlElement e, string height, string width)
-        {
-            if (top is null || left is null) return;
-            Add(xml, ns, e, "Top", top);
-            Add(xml, ns, e, "Left", left);
-            Add(xml, ns, e, "Height", height);
-            Add(xml, ns, e, "Width", width);
-        }
-        void Border(XmlElement e, string style) => Add(xml, ns, Add(xml, ns, Add(xml, ns, e, "Style"), "Border"), "Style", style);
+        (string, string)? at = top is null || left is null ? null : (top, left);
+        void Place(XmlElement e, string height, string width) => RdlItems.Place(xml, ns, e, at, height, width);
+        void Border(XmlElement e, string style) => RdlItems.Border(xml, ns, e, style);
 
         if (kind == "Textbox") return Textbox(xml, ns, name, string.Empty, TextLook.Default, bold: false, place: e => Place(e, "0.25in", "1in"));
 
@@ -48,18 +42,40 @@ public static class RdlItems
                 Place(item, "0in", "2in");
                 Border(item, "Solid");
                 break;
-            case "Image":
-                Add(xml, ns, item, "Source", "External");
-                Add(xml, ns, item, "Value");
-                Add(xml, ns, item, "Sizing", "FitProportional");
-                Place(item, "1in", "1in");
-                Border(item, "None");
-                break;
             default:
                 throw new ArgumentException($"{kind} is not created here: {string.Join(", ", Kinds)}.", nameof(kind));
         }
         return item;
     }
+
+    /// <summary>
+    /// An image of an inch: where it comes from and what it shows (an embedded image's name, an expression, an address),
+    /// its MIME type when a field holds it. Without <paramref name="at"/> (top, left), one that fills a tablix cell.
+    /// </summary>
+    public static XmlElement Image(XmlDocument xml, string ns, string name, (string Source, string Value, string? MimeType, string Sizing) shows, (string Top, string Left)? at)
+    {
+        XmlElement item = xml.CreateElement("Image", ns);
+        item.SetAttribute("Name", name);
+        Add(xml, ns, item, "Source", shows.Source);
+        Add(xml, ns, item, "Value", shows.Value);
+        if (shows.MimeType is { } type) Add(xml, ns, item, "MIMEType", type);
+        Add(xml, ns, item, "Sizing", shows.Sizing);
+        Place(xml, ns, item, at, "1in", "1in");
+        Border(xml, ns, item, "None");
+        return item;
+    }
+
+    private static void Place(XmlDocument xml, string ns, XmlElement item, (string Top, string Left)? at, string height, string width)
+    {
+        if (at is not { } place) return;
+        Add(xml, ns, item, "Top", place.Top);
+        Add(xml, ns, item, "Left", place.Left);
+        Add(xml, ns, item, "Height", height);
+        Add(xml, ns, item, "Width", width);
+    }
+
+    private static void Border(XmlDocument xml, string ns, XmlElement item, string style) =>
+        Add(xml, ns, Add(xml, ns, Add(xml, ns, item, "Style"), "Border"), "Style", style);
 
     /// <summary>
     /// A textbox filling a tablix cell (no position of its own) showing <paramref name="value"/>. A header cell is bold,

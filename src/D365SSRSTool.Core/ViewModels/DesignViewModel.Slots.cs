@@ -24,12 +24,13 @@ public sealed partial class DesignViewModel
     private string? _preferredSlot;                 // the key of the slot the user last chose: kept from item to item
     private bool _fillingSlots, _slotDriving;
 
-    // The slots of one item, then its other expressions (a chart's series, a textbox's interactive sort, a tablix's
+    // The slots of one item, a tablix's own sorts and filters, then its other expressions (a chart's series, a textbox's interactive sort, a tablix's
     // group, sort and filter expressions, also those of its groups' nodes; not those of its rows and columns, which are
     // selected themselves), each edited on its own element.
     private List<ExpressionSlot> ItemSlots(RdlReportItem item)
     {
-        IReadOnlyList<ExpressionSlot> own = SlotCatalog.Of(item);
+        List<ExpressionSlot> own = [.. SlotCatalog.Of(item)];
+        if (item.Kind == "Tablix") own.AddRange([.. SortSlots(RdlItems.Child(item.Element, "SortExpressions")), .. FilterSlots(RdlItems.Child(item.Element, "Filters"))]);
         return [.. own, .. SlotCatalog.Others(item, _uses, own)];
     }
 

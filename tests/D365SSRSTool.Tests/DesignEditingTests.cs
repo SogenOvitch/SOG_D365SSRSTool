@@ -343,10 +343,10 @@ public sealed class DesignEditingTests : IDisposable
         Assert.Null(design.AddItem("Rectangle"));
         string withRectangle = design.Document!.ToText();
 
-        Assert.Null(design.AddItem("Image"));                       // the rectangle is selected: into it
+        Assert.Null(design.AddItem("Textbox"));                      // the rectangle is selected: into it
 
-        RdlReportItem image = design.SelectedItem!;
-        Assert.Equal("Rectangle1", image.Parent?.Name);
+        RdlReportItem added = design.SelectedItem!;
+        Assert.Equal("Rectangle1", added.Parent?.Name);
         design.Undo();
         Assert.Equal(withRectangle, design.Document.ToText());
     }

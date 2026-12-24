@@ -80,7 +80,7 @@ public sealed class DesignAddTests : IDisposable
             design.TableRequested += (_, draft) => asked.Add(draft.Name);
             Assert.Null(design.AddItem(kind));
             Assert.Equal(asked.Count == 0, design.History.CanUndo);              // nothing is added before it is answered
-            Assert.Equal(kind is not ("Textbox" or "Rectangle" or "Line" or "Image"), asked.Count == 1);
+            Assert.Equal(kind is not ("Textbox" or "Rectangle" or "Line"), asked.Count == 1);
         }
     }
 
@@ -209,7 +209,7 @@ public sealed class DesignAddTests : IDisposable
         DesignViewModel design = Select(await OpenAsync(), "InHeader");
         foreach (string kind in new[] { "Table", "Chart", "Gauge", "Subreport" })
             Assert.StartsWith("SSRS takes no data region or subreport in the page header", design.AddItem(kind), StringComparison.Ordinal);
-        Assert.Null(design.AddItem("Image"));
+        Assert.Null(design.AddItem("Image"));                          // asked for
 
         // A details row is one record: nothing with groups of its own, but a data bar or a gauge.
         design = Select(await OpenAsync(), "D2");

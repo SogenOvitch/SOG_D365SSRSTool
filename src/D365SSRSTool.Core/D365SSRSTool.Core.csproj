@@ -14,7 +14,7 @@
     <PackageReference Include="D365KnowledgeBase.Devbox" Version="1.1.0" />
     <PackageReference Include="D365KnowledgeBase.Labels" Version="1.4.0" />
     <PackageReference Include="D365KnowledgeBase.Metadata" Version="1.9.0" />
-    <PackageReference Include="D365KnowledgeBase.Reports" Version="1.10.1" />
+    <PackageReference Include="D365KnowledgeBase.Reports" Version="1.11.0" />
     <!-- TreeSearch and ActivityTracker; WpfKit.Core has no WPF, as this project. -->
     <PackageReference Include="WpfKit.Core" Version="1.1.0" />
   </ItemGroup>

@@ -50,6 +50,7 @@ public sealed partial class DesignViewModel : ObservableObject
     {
         _labels = labels;
         Activities = activities ?? new ActivityTracker();
+        Reference = new ExpressionReferenceViewModel { OfReport = ReportCategories, Links = LinkCategory };
         OutlineSearch = new TreeSearch<OutlineNode>(() => Outline, n => n.Children, n => n.Parent, OutlineTexts);
         DataSearch = new TreeSearch<DataNode>(() => Data, n => n.Children, n => n.Parent,
                                               n => n.Kind == DataNodeKind.Folder ? [n.Name, n.Detail] : [n.Name]);
@@ -623,6 +624,7 @@ public sealed partial class DesignViewModel : ObservableObject
             parameters[name] = node;
         }
         if (parameterFolder.Children.Count > 0) Data.Add(parameterFolder);
+        ScopeReference(_onlyDataSet);
 
         if (Data.Count > 0) Data[0].IsExpanded = true;
         CountUses();
@@ -721,16 +723,18 @@ public sealed partial class DesignViewModel : ObservableObject
             if (Layout?.Tablixes.FirstOrDefault(t => t.Tablix.Element == item.Element) is { } layout)
             {
                 for (int r = 0; r < layout.Rows.Count; r++) yield return new PropertyRow("Tablix", $"Row {r + 1}", layout.Rows[r].Groups + HiddenNote(tablix.RowLeaves, r));
-                for (int c = 0; c < layout.Columns.Count; c++) yield return new PropertyRow("Tablix", $"Column {c + 1}", layout.Columns[c].Groups + HiddenNote(tablix.ColumnLeaves, c));
+                for (int c = 0; c < layout.Columns.Count; c++)
+                    yield return new PropertyRow("Tablix", $"Column {c + 1}", layout.Columns[c].Groups + HiddenNote(tablix.ColumnLeaves, c));
             }
         }
 
-        foreach (string name in new[] { "Source", "Value", "Sizing", "ReportName" })
-        {
-            if (item.Kind is "Image" or "Subreport" && item.Property(name) is { } text)
-                yield return new PropertyRow(item.Kind, name, text)
-                    { Owner = item.Element, Path = name, AllowsExpression = name == "Value", RemoveWhenEmpty = false };
-        }
+        if (SelectedDataOwner() is { } owner && owner.Element == item.Element)
+            foreach (PropertyRow row in SortRows(owner).Concat(FilterRows(owner))) yield return row;
+
+        if (item.Kind == "Image")
+            foreach (PropertyRow row in ImageRows(item)) yield return row;
+        if (item.Kind == "Subreport" && item.Property("ReportName") is { } report)
+            yield return new PropertyRow(item.Kind, "ReportName", report) { Owner = item.Element, Path = "ReportName", RemoveWhenEmpty = false };
 
         RdlStyle style = item.Style;
         foreach (string name in new[] { "BackgroundColor", "VerticalAlign", "PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom" })

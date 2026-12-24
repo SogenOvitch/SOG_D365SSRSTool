@@ -3,7 +3,7 @@ using D365KnowledgeBase.Reports;
 
 namespace D365SSRSTool.Core.Design;
 
-/// <summary>A sort of a group: the expression and its direction.</summary>
+/// <summary>A sort of a tablix or of one of its groups: the expression and its direction.</summary>
 public sealed record TablixGroupSort(string Expression, bool Descending = false);
 
 /// <summary>
@@ -17,17 +17,6 @@ public sealed record TablixGroupProperties(string Name, IReadOnlyList<string> Ex
                                            string PageBreak = "None", string Hidden = "", string ToggleItem = "",
                                            IReadOnlyList<TablixGroupFilter>? Filters = null, IReadOnlyList<TablixGroupVariable>? Variables = null);
 
-/// <summary>
-/// A filter of a group: its instances are kept when <c>Expression Operator Values</c> holds (<c>Equal</c>, <c>Like</c>,
-/// <c>In</c> several values, <c>Between</c> two, <c>TopN</c>...). Values are written as text, constants or expressions.
-/// </summary>
-public sealed record TablixGroupFilter(string Expression, string Operator, IReadOnlyList<string> Values)
-{
-    public bool Equals(TablixGroupFilter? other) =>
-        other is not null && Expression == other.Expression && Operator == other.Operator && Values.SequenceEqual(other.Values);
-
-    public override int GetHashCode() => HashCode.Combine(Expression, Operator, Values.Count);
-}
 
 /// <summary>A variable of a group: <c>Variables!Name.Value</c> in the group's scope, computed once per instance.</summary>
 public sealed record TablixGroupVariable(string Name, string Value);
@@ -76,19 +65,43 @@ public sealed partial class TablixEditor
         return new TablixGroupProperties(
             member.GroupName!,
             member.GroupExpressions,
-            Elements(Child(member.Element, "SortExpressions")).Where(e => e.LocalName == "SortExpression")
-                .Select(e => new TablixGroupSort(Child(e, "Value")?.InnerText ?? string.Empty, Child(e, "Direction")?.InnerText == "Descending"))
-                .ToList(),
+            SortsIn(Child(member.Element, "SortExpressions")),
             Child(Child(group, "PageBreak"), "BreakLocation")?.InnerText ?? "None",
             Child(visibility, "Hidden")?.InnerText ?? string.Empty,
             Child(visibility, "ToggleItem")?.InnerText ?? string.Empty,
-            Elements(Child(group, "Filters")).Where(e => e.LocalName == "Filter")
-                .Select(f => new TablixGroupFilter(Child(f, "FilterExpression")?.InnerText ?? string.Empty, Child(f, "Operator")?.InnerText ?? "Equal",
-                                                   Elements(Child(f, "FilterValues")).Select(v => v.InnerText).ToList()))
-                .ToList(),
+            FiltersIn(Child(group, "Filters")),
             Elements(Child(group, "Variables")).Where(e => e.LocalName == "Variable")
                 .Select(v => new TablixGroupVariable(v.GetAttribute("Name"), Child(v, "Value")?.InnerText ?? string.Empty))
                 .ToList());
+    }
+
+    private List<TablixGroupSort> SortsIn(XmlElement? sorts) =>
+        [.. Elements(sorts).Where(e => e.LocalName == "SortExpression")
+            .Select(e => new TablixGroupSort(Child(e, "Value")?.InnerText ?? string.Empty, Child(e, "Direction")?.InnerText == "Descending"))];
+
+    private List<TablixGroupFilter> FiltersIn(XmlElement? filters) =>
+        [.. Elements(filters).Where(e => e.LocalName == "Filter")
+            .Select(f => new TablixGroupFilter(Child(f, "FilterExpression")?.InnerText ?? string.Empty, Child(f, "Operator")?.InnerText ?? "Equal",
+                                               [.. Elements(Child(f, "FilterValues")).Select(v => new TablixFilterValue(v.InnerText, v.HasAttribute("DataType") ? v.GetAttribute("DataType") : null))]))];
+
+    // The sorts wanted, those without an expression left out.
+    private static List<TablixGroupSort> Sorts(IReadOnlyList<TablixGroupSort> wanted) =>
+        [.. wanted.Select(s => s with { Expression = s.Expression.Trim() }).Where(s => s.Expression.Length > 0)];
+
+    // Sorts and filters as RDL writes them; none: null.
+    private XmlElement? SortsElement(IReadOnlyList<TablixGroupSort> sorts) => sorts.Count == 0
+        ? null
+        : E("SortExpressions", [.. sorts.Select(s => E("SortExpression", E("Value", s.Expression), s.Descending ? E("Direction", "Descending") : null))]);
+
+    private XmlElement? FiltersElement(IReadOnlyList<TablixGroupFilter> filters) => filters.Count == 0
+        ? null
+        : E("Filters", [.. filters.Select(f => E("Filter", E("FilterExpression", f.Expression), E("Operator", f.Operator), E("FilterValues", [.. f.Values.Select(FilterValue)])))]);
+
+    private XmlElement FilterValue(TablixFilterValue value)
+    {
+        XmlElement element = value.Text.Length == 0 ? E("FilterValue") : E("FilterValue", value.Text);
+        if (value.Type is { } type) element.SetAttribute("DataType", type);
+        return element;
     }
 
     /// <summary>
@@ -102,11 +115,11 @@ public sealed partial class TablixEditor
         RdlTablixMember member = FindGroup(name, out _);
         string newName = wanted.Name.Trim();
         List<string> expressions = wanted.Expressions.Select(e => e.Trim()).Where(e => e.Length > 0).ToList();
-        List<TablixGroupSort> sorts = wanted.Sorts.Select(s => s with { Expression = s.Expression.Trim() }).Where(s => s.Expression.Length > 0).ToList();
+        List<TablixGroupSort> sorts = Sorts(wanted.Sorts);
         string pageBreak = PageBreaks.FirstOrDefault(p => p.Equals(wanted.PageBreak.Trim(), StringComparison.OrdinalIgnoreCase))
             ?? throw new TablixEditException($"\"{wanted.PageBreak}\" is no page break: {string.Join(", ", PageBreaks)}.");
         string hidden = wanted.Hidden.Trim(), toggle = wanted.ToggleItem.Trim();
-        List<TablixGroupFilter> filters = Filters(wanted.Filters ?? current.Filters!);
+        List<TablixGroupFilter> filters = Filters(wanted.Filters ?? current.Filters!, current.Filters!);
         List<TablixGroupVariable> variables = Variables(wanted.Variables ?? current.Variables!);
 
         bool renamed = !newName.Equals(current.Name, StringComparison.Ordinal);
@@ -148,11 +161,7 @@ public sealed partial class TablixEditor
             if (sortsChanged)
             {
                 if (Child(member.Element, "SortExpressions") is { } old) _changes.Add(RdlChange.RemoveElement(old));
-                if (sorts.Count > 0)
-                {
-                    XmlElement element = E("SortExpressions", [.. sorts.Select(s => E("SortExpression", E("Value", s.Expression), s.Descending ? E("Direction", "Descending") : null))]);
-                    _changes.Add(RdlChange.InsertElement(group, element, after: true));
-                }
+                if (SortsElement(sorts) is { } element) _changes.Add(RdlChange.InsertElement(group, element, after: true));
             }
             if (visibilityChanged)
             {
@@ -178,32 +187,39 @@ public sealed partial class TablixEditor
     }
 
     // The filters wanted, checked: lines without an expression left out, the operator one of the schema's (in its case),
-    // values trimmed and empty ones left out, as many as the operator takes.
-    private static List<TablixGroupFilter> Filters(IReadOnlyList<TablixGroupFilter> wanted)
+    // values trimmed and empty ones left out, as many as the operator takes. One there already is kept as it is.
+    private static List<TablixGroupFilter> Filters(IReadOnlyList<TablixGroupFilter> wanted, IReadOnlyList<TablixGroupFilter> current)
     {
         var filters = new List<TablixGroupFilter>();
         foreach (TablixGroupFilter filter in wanted.Where(f => f.Expression.Trim().Length > 0))
         {
+            if (current.Contains(filter))
+            {
+                filters.Add(filter);
+                continue;
+            }
             if (FilterProblem(filter) is { } problem) throw new TablixEditException(problem);
             filters.Add(new TablixGroupFilter(filter.Expression.Trim(), FilterOperator(filter)!, FilterValues(filter)));
         }
         return filters;
     }
 
-    /// <summary>What keeps a filter from being written (an unknown operator, too few or too many values), null when nothing does.</summary>
+    /// <summary>What keeps a filter from being written (an unknown operator, too few or too many values, one of another type), null when nothing does.</summary>
     public static string? FilterProblem(TablixGroupFilter filter)
     {
         if (FilterOperator(filter) is not { } op) return $"\"{filter.Operator}\" is no filter operator: {string.Join(", ", FilterOperators)}.";
-        int values = FilterValues(filter).Count;
+        List<TablixFilterValue> given = FilterValues(filter);
+        int values = given.Count;
         return (op == "Between" ? values == 2 : op == "In" ? values > 0 : values == 1)
-            ? null
+            ? given.Select(v => v.Problem).FirstOrDefault(p => p is not null)
             : $"The filter on {filter.Expression.Trim()} ({op}) takes {(op == "Between" ? "two values" : op == "In" ? "one value or more" : "one value")}.";
     }
 
     private static string? FilterOperator(TablixGroupFilter filter) =>
         FilterOperators.FirstOrDefault(o => o.Equals(filter.Operator.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    private static List<string> FilterValues(TablixGroupFilter filter) => filter.Values.Select(v => v.Trim()).Where(v => v.Length > 0).ToList();
+    private static List<TablixFilterValue> FilterValues(TablixGroupFilter filter) =>
+        [.. filter.Values.Select(v => v with { Text = v.Text.Trim(), Type = v.IsConstant ? v.Type : null }).Where(v => v.Text.Length > 0)];
 
     // The variables wanted, checked: lines without a name left out, names valid and not repeated.
     private static List<TablixGroupVariable> Variables(IReadOnlyList<TablixGroupVariable> wanted)
@@ -222,12 +238,7 @@ public sealed partial class TablixEditor
     // The filters of a group copy replaced: after its expressions and page break, as Visual Studio writes them; none: no Filters.
     private void SetFilters(XmlElement group, IReadOnlyList<TablixGroupFilter> filters)
     {
-        XmlElement? old = Child(group, "Filters");
-        XmlElement? element = filters.Count == 0
-            ? null
-            : E("Filters", [.. filters.Select(f => E("Filter", E("FilterExpression", f.Expression), E("Operator", f.Operator),
-                                                         E("FilterValues", [.. f.Values.Select(v => E("FilterValue", v))])))]);
-        Replace(group, old, element, Child(group, "PageBreak") ?? Child(group, "GroupExpressions"));
+        Replace(group, Child(group, "Filters"), FiltersElement(filters), Child(group, "PageBreak") ?? Child(group, "GroupExpressions"));
     }
 
     // The variables of a group copy replaced: last in it, where Visual Studio writes them; none: no Variables.

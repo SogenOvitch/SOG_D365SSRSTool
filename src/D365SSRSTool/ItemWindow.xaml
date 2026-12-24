@@ -31,8 +31,10 @@
             <ItemsControl ItemsSource="{Binding Inputs}" Focusable="False">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <DockPanel Margin="0,0,0,6">
+                        <DockPanel Margin="0,0,0,6" Visibility="{Binding IsAsked, Converter={StaticResource VisibleWhenTrue}}">
                             <TextBlock Text="{Binding Label}" Style="{StaticResource MutedText}" Width="90" VerticalAlignment="Center" />
+                            <Button DockPanel.Dock="Right" Content="..." Padding="8,1" Margin="4,0,0,0" Click="PickFile_Click" ToolTip="Pick the file of a picture: it is copied into the report."
+                                    Visibility="{Binding TakesFile, Converter={StaticResource VisibleWhenTrue}}" />
                             <!-- Text, not SelectedItem: what is typed counts as much as what is listed. -->
                             <ComboBox ItemsSource="{Binding Choices}" IsEditable="{Binding IsEditable}" IsTextSearchCaseSensitive="False"
                                       Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ToolTip}" />

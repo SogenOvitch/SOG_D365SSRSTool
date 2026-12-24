@@ -91,6 +91,12 @@ public sealed partial class DesignViewModel
                 return ([], ranged ? "0" : string.Empty);
             case ItemInput.Maximum:
                 return ([], ranged ? "100" : string.Empty);
+            case ItemInput.Source:
+                return (ImageSources, ImageSources[0]);
+            case ItemInput.Sizing:
+                return (Sizings, Sizings[0]);
+            case ItemInput.MimeType:
+                return (ImageFile.MimeTypes, DefaultMimeType);
             case ItemInput.Report:
                 return ([.. (ListReports?.Invoke() ?? []).Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)], string.Empty);
             default:
@@ -132,6 +138,7 @@ public sealed partial class DesignViewModel
         if (used.Contains(name)) return Refuse($"The name {name} is already used in this report.");
         if (kind.IsDataRegion && !draft.DataSets.Contains(dataSet, StringComparer.OrdinalIgnoreCase)) return Refuse($"Choose the dataset {kind.Phrase} reads.");
         used.Add(name);
+        if (kind.IsImage) return AddImage(document, draft, name, used, inputs);
 
         var given = new Dictionary<ItemInput, string>();
         foreach (ItemInput input in kind.Inputs)
@@ -222,6 +229,8 @@ public sealed partial class DesignViewModel
     {
         ItemInput.Type when kind.Name == "Indicator" => "Icons",
         ItemInput.GroupBy => "Group by",
+        ItemInput.Picture => "Image",
+        ItemInput.MimeType => "MIME type",
         ItemInput.Category when kind.Name == "Sparkline" => "Points",
         _ => input.ToString(),
     };

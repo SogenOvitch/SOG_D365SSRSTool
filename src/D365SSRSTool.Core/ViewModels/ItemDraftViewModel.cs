@@ -14,8 +14,16 @@ public sealed partial class ItemInputChoice(ItemInput input, string label, strin
 
     public string ToolTip { get; } = toolTip;
 
-    /// <summary>Anything can be typed; a type is one of the list.</summary>
-    public bool IsEditable => Input != ItemInput.Type;
+    /// <summary>Anything can be typed; a type, a source or a sizing is one of the list.</summary>
+    public bool IsEditable => Input is not (ItemInput.Type or ItemInput.Source or ItemInput.Sizing or ItemInput.MimeType);
+
+    /// <summary>Asked for: false when another choice leaves it without a meaning (the MIME type of an image no field holds).</summary>
+    [ObservableProperty]
+    public partial bool IsAsked { get; set; } = true;
+
+    /// <summary>A file can be picked for it (an image to embed).</summary>
+    [ObservableProperty]
+    public partial bool TakesFile { get; set; }
 
     public ObservableCollection<string> Choices { get; } = [];
 
@@ -86,21 +94,35 @@ public sealed partial class ItemDraftViewModel : ObservableObject
         foreach (ItemInputChoice input in Inputs)
         {
             if (input is { Input: ItemInput.Type or ItemInput.Title, Text.Length: > 0 }) continue;
-            (IReadOnlyList<string> choices, string text) = _design.InputChoices(_draft, input.Input, DataSet);
-            input.Choices.Clear();
-            foreach (string choice in choices) input.Choices.Add(choice);
-            input.Text = text;
+            if (input.Input == ItemInput.Picture) continue;          // filled by the source
+            Offer(input, _design.InputChoices(_draft, input.Input, DataSet));
         }
     }
 
-    // A report chosen for a subreport: its designs are listed, the first taken.
+    private static void Offer(ItemInputChoice input, (IReadOnlyList<string> Choices, string Text) offered)
+    {
+        input.Choices.Clear();
+        foreach (string choice in offered.Choices) input.Choices.Add(choice);
+        input.Text = offered.Text;
+    }
+
+    private ItemInputChoice? Input(ItemInput input) => Inputs.FirstOrDefault(i => i.Input == input);
+
+    // A report chosen for a subreport: its designs are listed, the first taken. A source chosen for an image: what it can show.
     private void Input_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(ItemInputChoice.Text) || sender is not ItemInputChoice { Input: ItemInput.Report } report) return;
-        if (Inputs.FirstOrDefault(i => i.Input == ItemInput.Design) is not { } design) return;
-        design.Choices.Clear();
-        foreach (string name in _design.SubreportDesigns(report.Text)) design.Choices.Add(name);
-        design.Text = design.Choices.FirstOrDefault() ?? string.Empty;
+        if (e.PropertyName != nameof(ItemInputChoice.Text) || sender is not ItemInputChoice changed) return;
+        if (changed.Input == ItemInput.Report && Input(ItemInput.Design) is { } design)
+        {
+            IReadOnlyList<string> names = _design.SubreportDesigns(changed.Text);
+            Offer(design, (names, names.FirstOrDefault() ?? string.Empty));
+        }
+        if (changed.Input == ItemInput.Source && Input(ItemInput.Picture) is { } picture && Input(ItemInput.MimeType) is { } type)
+        {
+            Offer(picture, _design.ImageChoices(_draft, changed.Text));
+            picture.TakesFile = changed.Text == "Embedded";
+            type.IsAsked = changed.Text == "Database";
+        }
     }
 
     private static string Says(AddableKind kind) => kind.Name switch
@@ -113,6 +135,7 @@ public sealed partial class ItemDraftViewModel : ObservableObject
         "Gauge" => ": a value on a ring, from its minimum to its maximum.",
         "Indicator" => ": an icon for the third of its range the value is in.",
         "Subreport" => ": another report. The parameters both reports have are passed by name.",
+        "Image" => ": a picture put in the report, in a field of its data, or at an address.",
         _ => ".",
     };
 
@@ -129,6 +152,10 @@ public sealed partial class ItemDraftViewModel : ObservableObject
         ItemInput.Maximum => kind.Name == "Indicator" ? "Where the range ends; a value outside it shows no icon. Empty, in a tablix: the highest value of its rows." : "Where the scale ends: a number or an expression.",
         ItemInput.Title => "Shown above the chart; empty: no title. A label works too: =Labels!@SYS7576.",
         ItemInput.Report => "A report of the packages folder.",
+        ItemInput.Source => "Embedded: a file, copied into the report. Database: a field that holds the picture, as the company logo of D365's documents. External: an address the report server reads when it prints.",
+        ItemInput.Picture => "Embedded: an image already in the report, or the path of a file (PNG, JPEG, GIF, BMP). Database: a field. External: an address (https://...). An expression works for all three.",
+        ItemInput.MimeType => "What kind of picture the field holds. Microsoft's reports say image/bmp for the company logo.",
+        ItemInput.Sizing => "FitProportional: as large as its box allows, undistorted. Fit: stretched to the box. AutoSize: the box grows to the picture. Clip: its real size, cut at the box.",
         _ => "Its precision design.",
     };
 }

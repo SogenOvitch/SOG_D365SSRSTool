@@ -65,7 +65,7 @@ public sealed partial class DesignViewModel
                 return Refused($"{path} changed on disk since it was read (saved in Visual Studio?). Reopen the report first.");
             if (edited && await SchemaBrokenAsync(rdl, cancellationToken) is { } broken) return Refused(broken);
 
-            (_, string? problem) = await WriteCheckedAsync(path, name, rdl, () => AxReportDesignText.WriteDuplicate(path, design.Name, name, rdl), cancellationToken);
+            (_, string? problem) = await WriteCheckedAsync(path, name, rdl, text => AxReportDesignText.Duplicate(text, design.Name, name, rdl), cancellationToken);
             if (problem is not null) return Refused(problem);
         }
         catch (Exception ex) when (ex is EngineException or IOException or UnauthorizedAccessException or XmlException or InvalidOperationException)

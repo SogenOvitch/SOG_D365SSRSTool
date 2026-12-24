@@ -14,6 +14,11 @@ public partial class ItemWindow : Window
         DataContext = _viewModel = viewModel;
     }
 
+    private void PickFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ItemInputChoice input } && PictureDialog.Ask(this) is { } path) input.Text = path;
+    }
+
     private void Add_Click(object sender, RoutedEventArgs e)
     {
         if (_viewModel.Add()) DialogResult = true;

@@ -957,7 +957,7 @@ public sealed class DesignSurface : FrameworkElement
 
         ImageSource? image = null;
         if (string.Equals(item.Property("Source"), "Embedded", StringComparison.OrdinalIgnoreCase)
-            && design.Document?.FindEmbeddedImage(item.Property("Value") ?? string.Empty)?.Data is { } data)
+            && design.EmbeddedPicture(item.Property("Value") ?? string.Empty) is { } data)
         {
             try
             {

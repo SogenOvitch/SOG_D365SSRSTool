@@ -31,8 +31,8 @@ list counts the uses of each one, and shows those that nothing uses.
 
 ![A field selected in the report data, with the cells that use it highlighted in green](screenshots/field-usage.png)
 
-**Expressions with help beside them.** Fields, parameters and labels to insert, and the whole SSRS function reference
-with a search.
+**Expressions with help beside them.** Fields, parameters and labels to insert, the values of every dataset, and the whole
+SSRS function reference with a search.
 
 ![The expression editor with the function reference](screenshots/expression-editor.png)
 
@@ -85,7 +85,9 @@ panel.
 - **Everything the toolbox has except the map**: textbox, line, rectangle, image, table, matrix, list, chart, data bar,
   sparkline, gauge, indicator and subreport.
 - **Drag and drop from the report data**: a field onto a cell, a field as a new column, a whole dataset as a table.
-- **Tables**: insert and delete rows and columns, row and column groups, totals, repeated header rows.
+- **Tables**: insert and delete rows and columns, row and column groups, totals, sorting and filters, repeated header rows.
+- **Images**: from a file, a field of the report or an address, shown in the design and in the preview.
+- **Links to D365 forms**: the drill-through functions, listed with their arguments.
 - **Labels**: shown as their text in the language you pick, and searched from the expression editor.
 - **Preview**: pages rendered by Microsoft's own report engine, with random, typed or captured data. Saved as PDF on
   request.
@@ -200,6 +202,9 @@ field or a parameter highlights in green the items that use it.
   changes them all.
 - **Add** puts a new item in the selected rectangle, below the selected item, or at the top of the selected page header or
   footer, else of the body. Items that show data ask what they should show first.
+- **Add**, then **Image**, asks where the picture comes from: *Embedded* (a PNG, JPEG, GIF or BMP file, stored in the report),
+  *Database* (a field, such as the company logo) or *External* (an address). To replace the picture of an image, right-click it
+  and choose **Image from a file...**.
 - The page header, footer or body grows to hold what is added, moved or sized past its edge, as in Visual Studio. The status
   bar says so, and whether the body still fits the page. To put an item in another band, cut it, select the band and paste.
 - Drag a field or a parameter from **Report data** onto a textbox, or onto an empty place for a new textbox. Drop a field
@@ -223,11 +228,22 @@ Groups are also in the Outline. Their properties include sorting, filters, page 
 themselves have *Repeat on new page*, *Keep with group* and *Keep together* (a page break does not split the row): what has
 to change with them does, and the status bar says what.
 
+A table as a whole is sorted and filtered the same way: select it, then use *Add sort* and *Add filter* in its properties. The
+value of a filter takes the type of the field it is compared with. **Value type** changes it: a number compared with a text
+stops the report.
+
 ### Expressions and labels
 
 The pane under the design lists every property of the selection that accepts an expression. Pick one, choose **Edit**, and
-**Apply** (Ctrl+Enter). While editing, **Field**, **Parameter** and **Label** insert a reference, and the function reference on
-the right explains each function and inserts it with a double click.
+**Apply** (Ctrl+Enter). While editing, **Field**, **Parameter** and **Label** insert a reference, and the list on the right
+explains each entry and inserts it with a double click. Besides the functions, it has:
+
+- the parameters and variables of the report, and the fields of the dataset the item uses;
+- **Datasets**: the values of every dataset, for an item that uses another one or none. They come as a sum or a first value,
+  with the name of their dataset;
+- **Links to D365**: the drill-through functions, for the **Hyperlink** of a textbox. *Any menu item* opens the menu item you
+  name; the others open the form of one kind of record (a customer, a voucher...) and are in the Application Suite, which the
+  model of the report has to reference.
 
 **...** beside **Label** (or F4) searches the labels by text or by id.
 
@@ -387,8 +403,10 @@ lists them. `probe-deploy` is the only one that changes the report server.
 - **Opening a design in Visual Studio afterwards.** Every kind of item the tool adds has been opened, edited and saved in the
   designers of Visual Studio 2022 and 2026. Two things to know: an RDL 2010 design is first converted, on a question of the
   designer, as Microsoft's own are; and a page header or footer has to be as high as its items, or the designer moves the
-  body's items to a negative position, and the report no longer renders. The tool sees to it, except when you type a smaller
-  **Height** for the band itself, or for a band already too low when the report was opened: drag its edge past its items.
+  body's items to a negative position, and the report no longer renders. The tool sees to it, except for a band already too
+  low when the report was opened: drag its edge past its items.
+- **An embedded picture stays in the report** when the image that shows it is removed. Delete it in Visual Studio, under
+  *Embedded Images* of the report.
 
 ## Troubleshooting
 

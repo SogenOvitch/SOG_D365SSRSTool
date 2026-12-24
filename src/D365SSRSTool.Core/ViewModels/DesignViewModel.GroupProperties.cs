@@ -76,15 +76,11 @@ public sealed partial class DesignViewModel
             yield return $"renamed {after.Name}" + (followed == 0 ? string.Empty : $" ({followed} reference{(followed == 1 ? "" : "s")} to it changed too)");
         if (!after.Expressions.SequenceEqual(before.Expressions))
             yield return after.Expressions.Count == 0 ? "no group expression (details)" : "grouped by " + string.Join(", ", after.Expressions);
-        if (!after.Sorts.SequenceEqual(before.Sorts))
-            yield return after.Sorts.Count == 0 ? "not sorted" : "sorted by " + string.Join(", ", after.Sorts.Select(s => s.Expression + (s.Descending ? " (descending)" : "")));
+        foreach (string difference in Differences(new(before.Sorts, before.Filters ?? []), new TablixDataProperties(after.Sorts, after.Filters ?? []))) yield return difference;
         if (after.PageBreak != before.PageBreak) yield return "page break " + after.PageBreak;
         if (after.Hidden != before.Hidden || after.ToggleItem != before.ToggleItem)
             yield return (after.Hidden.Length == 0 ? "shown" : "hidden " + after.Hidden) + (after.ToggleItem.Length == 0 ? string.Empty : $", toggled by {after.ToggleItem}");
-        if (!(after.Filters ?? []).SequenceEqual(before.Filters ?? []))
-            yield return after.Filters is { Count: > 0 } filters
-                ? "filtered on " + string.Join(", ", filters.Select(f => $"{f.Expression} {f.Operator} {string.Join(" | ", f.Values)}"))
-                : "not filtered";
+
         if (!(after.Variables ?? []).SequenceEqual(before.Variables ?? []))
             yield return after.Variables is { Count: > 0 } variables ? "variables " + string.Join(", ", variables.Select(v => v.Name)) : "no variables";
     }

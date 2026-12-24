@@ -23,6 +23,11 @@ public enum ItemInput
     /// <summary>Subreport: the report and its design.</summary>
     Report,
     Design,
+    /// <summary>Image: embedded, in a field or at an address; which; how it fits its box; a field's kind of picture.</summary>
+    Source,
+    Picture,
+    Sizing,
+    MimeType,
 }
 
 /// <summary>
@@ -41,7 +46,7 @@ public sealed record AddableKind(string Name, string Stem, double Width, double 
         new("Textbox", "Textbox", 1, 0.25),
         new("Rectangle", "Rectangle", 2, 1),
         new("Line", "Line", 2, 0),
-        new("Image", "Image", 1, 1),
+        new("Image", "Image", 1, 1, ItemInput.Source, ItemInput.Picture, ItemInput.MimeType, ItemInput.Sizing),
         new("Table", "table", 3, 0.5),
         new("Matrix", "Matrix", 2, 0.5, ItemInput.Rows, ItemInput.Columns, ItemInput.Value),
         new("List", "List", 2, 1, ItemInput.GroupBy),
@@ -56,6 +61,8 @@ public sealed record AddableKind(string Name, string Stem, double Width, double 
     public static AddableKind? Find(string name) => All.FirstOrDefault(k => k.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     public bool IsSubreport => Name == "Subreport";
+
+    public bool IsImage => Name == "Image";
 
     /// <summary>A tablix: sized by its rows and columns.</summary>
     public bool IsTablix => Name is "Table" or "Matrix" or "List";

@@ -300,6 +300,7 @@
                                         <MenuItem x:Name="DeleteColumnGroupWithColumnsItem" Tag="Column,With" Click="DeleteGroup_Click" />
                                     </MenuItem>
                                     <MenuItem x:Name="GroupPropertiesMenu" Header="Group properties" />
+                                    <MenuItem x:Name="ImageFileMenu" Header="Image from a file..." Click="ImageFile_Click" />
                                     <MenuItem x:Name="RemoveItemMenu" Header="Remove item" Click="RemoveItem_Click" />
                                     <MenuItem x:Name="ArrangeMenu" Header="Arrange" />
                                     <!-- Copy, cut and paste: the items selected; Paste at the point right-clicked (Ctrl+V: beside the selection). -->
@@ -548,8 +549,8 @@
                             <Grid DockPanel.Dock="Right" Width="560" Margin="0,4,8,4" DataContext="{Binding Reference}"
                                   Visibility="{Binding IsChecked, ElementName=EditExpressionToggle, Converter={StaticResource BoolToVisible}}">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="170" />
-                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="185" />
+                                    <ColumnDefinition Width="160" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
@@ -557,13 +558,26 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <TextBox x:Name="ReferenceSearchBox" Grid.ColumnSpan="2" Margin="0,0,4,4" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="Search every category: constants, built-in fields, operators and functions, by name or description." />
+                                         ToolTip="Search every category by name or description: constants, built-in fields, the report's parameters and datasets, operators, functions and links to D365." />
                                 <TextBlock Grid.Column="2" Margin="6,0,0,4" Style="{StaticResource MutedText}" VerticalAlignment="Center"
                                            Text="{Binding Note, TargetNullValue='Double-click or Insert puts it at the caret.'}" TextWrapping="Wrap" />
-                                <ListBox Grid.Row="1" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" DisplayMemberPath="Title" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                         Margin="0,0,4,0" ToolTip="The categories of the SSRS expression dialog." />
+                                <!-- A dataset's long name goes to a second line; an item's is read in full in its tooltip. -->
+                                <ListBox Grid.Row="1" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         Margin="0,0,4,0" SelectionChanged="ReferenceCategories_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                                 <ListBox x:Name="ReferenceItems" Grid.Row="1" Grid.Column="1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
-                                         DisplayMemberPath="Name" Margin="0,0,4,0" MouseDoubleClick="ReferenceItem_DoubleClick" KeyDown="ReferenceItems_KeyDown" />
+                                         Margin="0,0,4,0" MouseDoubleClick="ReferenceItem_DoubleClick" KeyDown="ReferenceItems_KeyDown">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Syntax}" />
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                                 <DockPanel Grid.Row="1" Grid.Column="2" Margin="6,0,0,0">
                                     <Button DockPanel.Dock="Bottom" HorizontalAlignment="Left" Content="Insert" Margin="0,4,0,0" Click="InsertReference_Click"
                                             IsEnabled="{Binding SelectedItem, Converter={StaticResource NotNullToBool}}" />

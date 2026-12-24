@@ -26,8 +26,8 @@ public sealed partial class DesignViewModel
     /// <summary>The edits of the design shown, for Undo and Redo; another design shown forgets them.</summary>
     public EditHistory History { get; } = new();
 
-    /// <summary>The reference beside the expression editor (constants, built-in fields, operators, functions).</summary>
-    public ExpressionReferenceViewModel Reference { get; } = new();
+    /// <summary>The reference beside the expression editor (constants, built-in fields, the report's data, operators, functions).</summary>
+    public ExpressionReferenceViewModel Reference { get; }
 
     /// <summary>A label finder over <see cref="PackagesFolder"/>, in <see cref="LabelLanguage"/> to start with.</summary>
     public LabelFinderViewModel CreateLabelFinder(string text) =>
@@ -101,6 +101,7 @@ public sealed partial class DesignViewModel
         {
             if (!RdlSize.TryParse(value, out RdlSize size)) return Refuse($"{name}: \"{value}\" is not a size (1.5in, 2cm, 10mm, 12pt).");
             if (size.Value < 0) return Refuse($"{name}: a size cannot be negative.");
+            if (SelectedPart is { } sized && TooSmallFor(sized, name, size) is { } tooSmall) return Refuse(tooSmall);
         }
         if (value is not null && row.Choices is { } choices)
         {
@@ -156,7 +157,8 @@ public sealed partial class DesignViewModel
     }
 
     /// <summary>
-    /// Writes the design shown into its AxReport file, only that design's RDL changed. Refused, with the reason in
+    /// Writes the design shown into its AxReport file: that design's RDL, and the pictures it embeds the report has not
+    /// (the build takes them from the report element); nothing else changes. Refused, with the reason in
     /// <see cref="Status"/>, when the model is not customizable, the file changed on disk since it was read, or the
     /// edits break the RDL schema; written, the file is read back and put back as it was if anything differs.
     /// </summary>
@@ -197,7 +199,7 @@ public sealed partial class DesignViewModel
             }
 
             activity.Text = $"Saving {title}: writing {Path.GetFileName(path)}...";
-            (AxReportFile written, string? problem) = await WriteCheckedAsync(path, design.Name, rdl, () => AxReportDesignText.Write(path, design.Name, rdl), cancellationToken);
+            (AxReportFile written, string? problem) = await WriteCheckedAsync(path, design.Name, rdl, text => AxReportDesignText.Replace(text, design.Name, rdl), cancellationToken);
             if (problem is not null)
             {
                 Status = $"Not saved: {problem}";
@@ -350,14 +352,11 @@ public sealed partial class DesignViewModel
         InsertableFields.Clear();
         InsertableParameters.Clear();
         IEnumerable<DataNode> folders = Data.Where(f => f.Kind == DataNodeKind.Folder && f.DataSet is not null);
-        foreach (DataNode folder in folders.OrderBy(f => string.Equals(f.Name, dataSet, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
-        {
-            bool inScope = string.Equals(folder.Name, dataSet, StringComparison.OrdinalIgnoreCase);
-            foreach (DataNode field in folder.Children)
-                InsertableFields.Add(inScope ? $"Fields!{field.Name}.Value" : $"First(Fields!{field.Name}.Value, \"{folder.Name}\")");
-        }
+        foreach (DataNode folder in folders.OrderBy(f => IsScope(f, dataSet) ? 0 : 1))
+            foreach (DataNode field in folder.Children) InsertableFields.Add(FieldText(folder, field, dataSet));
         foreach (DataNode parameter in _parameterNodes.Values.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
             InsertableParameters.Add($"Parameters!{parameter.Name}.Value");
+        ScopeReference(dataSet);
     }
 
     /// <summary>The text of a label id (<c>@SYS7149</c>, <c>@File:Id</c>) in the label language, for the label picker; null when unknown.</summary>
@@ -371,10 +370,7 @@ public sealed partial class DesignViewModel
     // Why the report cannot be saved in place: its model is Microsoft's (Customization DoNotAllow) or unknown.
     private static string? WhyNotSaved(ReportEntry report)
     {
-        string? packageFolder = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(report.FilePath)));
-        ModelDescriptor? model = packageFolder is null
-            ? null
-            : ModelDescriptorReader.TryRead(ModelStoreLayout.DescriptorFile(packageFolder, report.Model));
+        ModelDescriptor? model = DescriptorOf(report);
         if (model is null) return $"the descriptor of the model {report.Model} could not be read.";
         return model.IsCustomizable
             ? null
@@ -395,14 +391,15 @@ public sealed partial class DesignViewModel
         return $"the edits break the RDL schema: {added[0]}" + (added.Count > 1 ? $" (and {added.Count - 1} more)" : string.Empty);
     }
 
-    // The report file written, then read back; put back as it was, with the reason, when a design other than designName
-    // changed, or that one is not the RDL written.
-    private async Task<(AxReportFile Written, string? Problem)> WriteCheckedAsync(string path, string designName, string rdl, Action write, CancellationToken cancellationToken)
+    // The report file written (its text changed, then the pictures the design embeds added to the report's), then read
+    // back; put back as it was, with the reason, when a design other than designName changed, or that one is not the RDL written.
+    private async Task<(AxReportFile Written, string? Problem)> WriteCheckedAsync(string path, string designName, string rdl, Func<string, string> change, CancellationToken cancellationToken)
     {
+        IReadOnlyList<RdlEmbeddedImage> images = Document?.EmbeddedImages ?? [];
         byte[] original = await File.ReadAllBytesAsync(path, cancellationToken);
         AxReportFile written = await Task.Run(() =>
         {
-            write();
+            AxReportDesignText.Rewrite(path, text => AxReportDesignText.AddImages(change(text), images));
             return AxReportFile.Read(path);
         }, CancellationToken.None);
         if (WrittenAsExpected(written, designName, rdl) is not { } problem) return (written, null);
@@ -423,6 +420,8 @@ public sealed partial class DesignViewModel
         }
         if (written.DataSets.Count != _file.DataSets.Count || written.Parameters.Count != _file.Parameters.Count)
             return "read back, the datasets or parameters changed.";
+        if (!written.EmbeddedImages.Take(_file.EmbeddedImages.Count).Select(i => (i.Name, i.Base64Data)).SequenceEqual(_file.EmbeddedImages.Select(i => (i.Name, i.Base64Data))))
+            return "read back, the report's embedded images changed.";
         return null;
     }
 
