@@ -41,6 +41,20 @@ panel.
 
 ![A row of a table selected, with its properties](screenshots/tablix-row.png)
 
+**Text formatted word by word, or written in HTML.** A customer's name in bold inside a sentence, a list and a link typed as
+HTML with the tags listed beside it, and merged cells over the columns of the table.
+
+![A letter with formatted text, HTML and merged table headers, beside its preview](screenshots/formatted-text.png)
+
+**New reports, without opening Visual Studio.** Choose the model and the first dataset, and start designing. A dataset added
+later shows what it brings before anything is written.
+
+| Create a report | Add a dataset |
+|---|---|
+| ![The New report dialog, searching the data provider classes](screenshots/new-report.png) | ![The fields and parameters a new dataset brings](screenshots/add-dataset.png) |
+
+**Labels, groups and tables in a few clicks.**
+
 | Find a label | Add a group | Turn a dataset into a table |
 |---|---|---|
 | ![Label search](screenshots/find-labels.png) | ![Add a group](screenshots/add-group.png) | ![Dataset as a table](screenshots/dataset-as-table.png) |
@@ -465,6 +479,7 @@ lists them. `probe-deploy` is the only one that changes the report server.
 | The preview does not start | Check that `engine\` is beside `D365SSRSTool.exe`, and that Visual Studio with the Finance & Operations tools is installed |
 | The preview stops answering | **Restart engine**, in the preview's toolbar. Your edits are kept |
 | The preview does not know a change made in Visual Studio (a new field type, a label) | **Restart engine**: it reads the metadata again |
+| A data provider class is not in the list of a new dataset | It was never compiled, for example because it was just pulled from source control. Build its model in Visual Studio, then **Restart engine** |
 | *It does not answer* when adding or restoring a query dataset | D365 is not running on the machine: start its site (AOSService) in IIS, then try again |
 | *model not customizable* beside Save | It is a Microsoft model: duplicate the report into your own model |
 | Deploy fails | Start the *SQL Server Reporting Services* service, and start the tool as administrator |
