@@ -129,7 +129,23 @@ public sealed class DesignAddTests : IDisposable
         Assert.Equal(("=Fields!Item.Value", "=Sum(Fields!Qty.Value)"), (Text(chart, "GroupExpression"), Text(chart, "Y")));
         Assert.Equal(["Item", "Item", "Qty", "Qty", "Sold & kept", "No Data Available"],
                      chart.Element.SelectNodes(".//*[local-name()='Caption']")!.Cast<XmlNode>().Select(c => c.InnerText));
+        Assert.Null(Text(chart, "LegendText"));                                 // the legend of a round chart names its categories
         Assert.Equal(["=Fields!Item.Value", "=Fields!Item.Value", "=Sum(Fields!Qty.Value)"], design.ExpressionSlots.Select(s => s.Text).Where(t => t?.StartsWith('=') == true).Order());
+    }
+
+    [Fact]
+    public async Task A_single_series_has_its_legend_name_where_Visual_Studio_keeps_it()
+    {
+        DesignViewModel design = Select(await OpenAsync(), "Free");
+        Assert.True(Ask(design, "Chart").Add());
+        Assert.Equal(("Net Amount", "Net Amount"), (Text(design.SelectedItem!, "LegendText"), Text(design.SelectedItem!, "ChartSeriesHierarchy")));
+
+        ItemDraftViewModel grouped = Ask(Select(design, "Free"), "Chart");
+        Input(grouped, ItemInput.Series).Text = "Item";
+        Assert.True(grouped.Add(), grouped.Outcome);
+        Assert.Null(Text(design.SelectedItem!, "LegendText"));                  // each series is named after its group
+        Assert.True(Ask(Select(design, "Free"), "Sparkline").Add());
+        Assert.Null(Text(design.SelectedItem!, "LegendText"));                  // no legend
     }
 
     [Fact]
@@ -175,6 +191,7 @@ public sealed class DesignAddTests : IDisposable
         Input(indicator, ItemInput.Type).Text = "Flags";
         Assert.True(indicator.Add(), indicator.Outcome);
         Assert.Equal(("T", "ThreeFlags"), (Text(design.SelectedItem!, "TransformationScope"), Text(design.SelectedItem!, "IconsSet")));
+        Assert.Null(design.SelectedItem!.Element.SelectSingleNode(".//*[local-name()='StateIndicator']/*[local-name()='Style']"));  // outlined by a 2010 conversion
         design.Undo();
         Assert.Equal("=Fields!Item.Value", Input(Ask(Select(design, "B"), "Sparkline"), ItemInput.Category).Text);
 

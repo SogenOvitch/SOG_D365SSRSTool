@@ -20,7 +20,7 @@ public sealed record PageFit(double PageWidth, double LeftMargin, double RightMa
 
     public static PageFit Of(RdlSection section)
     {
-        // 2010 on: Columns and ColumnSpacing are page setup; before, the body's.
+        // 2008 on: Columns and ColumnSpacing are page setup; in 2005, the body's.
         System.Xml.XmlElement? columnsOwner = section.Page == section.Element ? section.Body : section.Page;
         string? columnsText = RdlItems.Child(columnsOwner, "Columns")?.InnerText;
         int columns = int.TryParse(columnsText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int c) && c > 0 ? c : 1;

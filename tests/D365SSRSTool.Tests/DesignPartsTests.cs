@@ -164,6 +164,27 @@ public sealed class DesignPartsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_2008_design_has_its_page_setup_and_bands_too()
+    {
+        string rdl = Rdl.Replace(RdlNamespaces.Rdl2016, RdlNamespaces.Rdl2008).Replace("<ReportSections><ReportSection>", "").Replace("</ReportSection></ReportSections>", "")
+            .Replace("</PageHeader>", "</PageHeader><PageWidth>8in</PageWidth><LeftMargin>1in</LeftMargin><Columns>1</Columns>");
+        DesignViewModel design = await OpenAsync(rdl);
+        Assert.Equal(["Page", "Page header", "Body"], design.Outline.Select(n => n.Title));
+        Assert.NotNull(design.Layout!.Find(design.Document!.FindItem("Logo")!));
+        Assert.Equal((8, 1, 6.5), (design.Layout.Fit.PageWidth, design.Layout.Fit.LeftMargin, design.Layout.Fit.BodyWidth));
+        design.SelectPart(DesignPart.Page, 0);
+        Assert.Equal(("8in", "1"), (Row(design, "PageWidth").Value, Row(design, "Columns").Value));
+
+        // Where the schema takes them: in Page, before its sizes.
+        Assert.Null(design.AddBand(DesignPart.PageFooter));
+        Assert.Equal(["PageHeader", "PageFooter", "PageWidth", "LeftMargin", "Columns"],
+                     design.Document.Root["Page", RdlNamespaces.Rdl2008]!.ChildNodes.OfType<System.Xml.XmlElement>().Select(e => e.LocalName));
+        Assert.Null(design.RemoveBand(DesignPart.PageHeader));
+        Assert.Null(design.AddBand(DesignPart.PageHeader));
+        Assert.Equal("PageHeader", design.Document.Root["Page", RdlNamespaces.Rdl2008]!.ChildNodes.OfType<System.Xml.XmlElement>().First().LocalName);
+    }
+
+    [Fact]
     public async Task A_page_footer_is_added_and_the_header_removed_with_its_items()
     {
         DesignViewModel design = await OpenAsync();

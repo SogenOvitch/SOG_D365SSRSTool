@@ -139,7 +139,7 @@ public sealed partial class DesignViewModel
             node.IsSelected = true;
         }
         foreach (PropertyRow row in PartRows(section, part, element)) Properties.Add(row);
-        // Its style in the bottom pane: a band's, or the page's from 2010 (before, the page is the report element, which has none).
+        // Its style in the bottom pane: a band's, or the page's (in 2005 the page is the report element, which has none).
         FillSlots(part != DesignPart.Page || section.Page != section.Element ? SlotCatalog.OfPart(element) : []);
         string xml = element.OuterXml;
         SelectedXml = xml.Length <= MaxXmlLength ? xml : xml[..MaxXmlLength] + $"{Environment.NewLine}... ({xml.Length:N0} characters, cut)";
@@ -155,7 +155,7 @@ public sealed partial class DesignViewModel
             // Left out, a value takes the schema's default (page 8.5in x 11in, margins 0): empty sets the default back.
             foreach (string name in new[] { "PageWidth", "PageHeight", "LeftMargin", "RightMargin", "TopMargin", "BottomMargin" })
                 yield return new PropertyRow(Page, name, RdlItems.Child(element, name)?.InnerText ?? "") { Owner = element, Path = name, IsSize = true };
-            if (section.Page != section.Element)                     // 2010 on; before, the body holds its columns
+            if (section.Page != section.Element)                     // 2008 on; in 2005 the body holds its columns
             {
                 yield return new PropertyRow(Page, "Columns", RdlItems.Child(element, "Columns")?.InnerText ?? "") { Owner = element, Path = "Columns", IsCount = true };
                 yield return new PropertyRow(Page, "ColumnSpacing", RdlItems.Child(element, "ColumnSpacing")?.InnerText ?? "")
@@ -241,7 +241,7 @@ public sealed partial class DesignViewModel
         RdlItems.Add(xml, ns, band, "PrintOnFirstPage", "true");
         RdlItems.Add(xml, ns, band, "PrintOnLastPage", "true");
 
-        // Where Visual Studio writes them: first in the page (the header before the footer); before 2010, around the body.
+        // Where Visual Studio writes them: first in the page (the header before the footer); in 2005, around the body.
         RdlChange change;
         if (page == section.Element)
             change = RdlChange.InsertElement(section.Body, band, after: part == DesignPart.PageFooter);

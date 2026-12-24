@@ -379,8 +379,10 @@ lists them. `probe-deploy` is the only one that changes the report server.
 - **No map item**: a report that has one keeps it, but the tool does not create one.
 - **A preview is not a print.** Code that runs in D365 or on its report server is replaced by stand-ins, and the fonts
   are those of the machine. Check the final result in D365.
-- Saved files follow the format of Visual Studio, but not every kind of added item (charts, gauges, indicators...) has been
-  opened in its designer. Tell me in an issue if one is not accepted.
+- **Opening a design in Visual Studio afterwards.** Every kind of item the tool adds has been opened, edited and saved in the
+  designers of Visual Studio 2022 and 2026. Two things to know: an RDL 2010 design is first converted, on a question of the
+  designer, as Microsoft's own are; and a page header or footer has to be as high as its items, or the designer moves the
+  body's items to a negative position, and the report no longer renders.
 
 ## Troubleshooting
 

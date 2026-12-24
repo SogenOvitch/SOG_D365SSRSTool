@@ -55,6 +55,23 @@ public sealed class RdlCorpusTests(ITestOutputHelper output)
     }
 
     [CorpusFact]
+    public void Every_page_header_and_footer_is_found_whatever_the_schema()
+    {
+        var missed = new List<string>();
+        int bands = 0;
+        foreach (Design design in Designs(normalized: true))
+        {
+            if (!RdlDocument.TryParse(design.Text, out RdlDocument? document, out _)) continue;
+            int written = document!.Xml.SelectNodes("//*[local-name()='PageHeader' or local-name()='PageFooter']")!.Count;
+            int found = document.Sections.Sum(s => (s.PageHeader is null ? 0 : 1) + (s.PageFooter is null ? 0 : 1));
+            bands += written;
+            if (found != written) missed.Add($"{design.Report}/{design.Name} ({document.Version}): {found} of {written}");
+        }
+        output.WriteLine($"{bands} page headers and footers");
+        Assert.True(missed.Count == 0, $"{missed.Count} designs: {string.Join("; ", missed.Take(10))}");
+    }
+
+    [CorpusFact]
     public void Every_design_writes_back_byte_for_byte_whichever_way_it_was_read()
     {
         var failures = new StringBuilder();

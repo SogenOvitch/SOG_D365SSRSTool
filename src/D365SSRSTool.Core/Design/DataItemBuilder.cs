@@ -184,6 +184,13 @@ public static class DataItemBuilder
               </ChartMember></ChartMembers></{name}>
               """;
 
+    // The legend's name for a single series is LegendText: Visual Studio puts plain English over its member's Label on
+    // every save. A round chart's legend names its categories, a small chart has none, a series group names its own.
+    private static string LegendName(DataItemSpec spec) =>
+        spec.Kind.Name != "Chart" || spec[ItemInput.Series].Length > 0 || spec.ValueText.Length == 0 || SeriesType(spec[ItemInput.Type]).Type == "Shape"
+            ? string.Empty
+            : $"<ChartItemInLegend><LegendText>{Text(spec.ValueText)}</LegendText></ChartItemInLegend>";
+
     private static string Series(DataItemSpec spec, string type, string subtype) =>
         $"""
         <ChartData><ChartSeriesCollection><ChartSeries Name="Series1">
@@ -198,6 +205,7 @@ public static class DataItemBuilder
           <Subtype>{subtype}</Subtype>
           <Style />
           <ChartEmptyPoints><Style /><ChartMarker><Style /></ChartMarker><ChartDataLabel><Style /></ChartDataLabel></ChartEmptyPoints>
+          {LegendName(spec)}
           <ValueAxisName>Primary</ValueAxisName>
           <CategoryAxisName>Primary</CategoryAxisName>
           <ChartSmartLabel><CalloutLineColor>Black</CalloutLineColor><MinMovingDistance>0pt</MinMovingDistance></ChartSmartLabel>
@@ -315,6 +323,7 @@ public static class DataItemBuilder
             </IndicatorState>
             """));
         string Bound(string name, string value) => $"<{name}><Value>{Text(Or(value, "NaN"))}</Value><Multiplier>1</Multiplier></{name}>";
+        // No Style: Visual Studio's conversion of a 2010 design outlines the icon of every indicator that has one.
         return $"""
             <GaugePanel Name="{spec.Name}">
               <StateIndicators>
@@ -327,9 +336,10 @@ public static class DataItemBuilder
                   <IndicatorStates>{states}</IndicatorStates>
                   <Angle>0</Angle>
                   <rd:IconsSet>{set.IconsSet}</rd:IconsSet>
-                  <Style><ShadowOffset>0pt</ShadowOffset></Style>
-                  <Height>100</Height>
-                  <Width>100</Width>
+                  <Top>4</Top>
+                  <Left>4</Left>
+                  <Height>92</Height>
+                  <Width>92</Width>
                 </StateIndicator>
               </StateIndicators>
               <AutoLayout>true</AutoLayout>

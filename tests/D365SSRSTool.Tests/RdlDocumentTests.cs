@@ -65,7 +65,8 @@ public sealed class RdlDocumentTests
 
     private static readonly string Report2008 = Declaration +
         $"<Report xmlns=\"{RdlNamespaces.Rdl2008}\"><Body><ReportItems><Textbox Name=\"T\"><Value>x</Value></Textbox></ReportItems>" +
-        "<Height>2in</Height></Body><Width>6.5in</Width><PageHeight>11in</PageHeight></Report>";
+        "<Height>2in</Height></Body><Width>6.5in</Width><Page><PageHeader><ReportItems><Textbox Name=\"PageNo\"><Value>1</Value></Textbox></ReportItems>" +
+        "<Height>1in</Height></PageHeader><PageHeight>11in</PageHeight></Page></Report>";
 
     [Fact]
     public void An_unchanged_document_writes_back_the_text_it_was_read_from()
@@ -143,8 +144,14 @@ public sealed class RdlDocumentTests
         RdlSection section = Assert.Single(document.Sections);
         Assert.Same(document.Root, section.Element);
         Assert.Equal("6.5in", section.Width);
-        Assert.Equal("11in", section.PageHeight);
-        Assert.Equal("T", Assert.Single(section.Items).Name);
+        Assert.Equal(("11in", "1in"), (section.PageHeight, section.PageHeaderHeight));
+        Assert.Equal(new[] { ("PageNo", RdlArea.PageHeader), ("T", RdlArea.Body) }, section.Items.Select(i => (i.Name, i.Area)));
+
+        // 2005 has no Page element: its page setup and bands are the report's own.
+        string page = document.Root["Page", RdlNamespaces.Rdl2008]!.InnerXml.Replace($" xmlns=\"{RdlNamespaces.Rdl2008}\"", "");
+        RdlSection older = Assert.Single(RdlDocument.Parse($"<Report xmlns=\"{RdlNamespaces.Rdl2005}\"><Body /><Width>6in</Width>{page}</Report>").Sections);
+        Assert.Same(older.Element, older.Page);
+        Assert.Equal(("11in", "1in"), (older.PageHeight, older.PageHeaderHeight));
     }
 
     [Fact]
