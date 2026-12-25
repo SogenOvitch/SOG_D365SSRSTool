@@ -6,7 +6,8 @@
     SOG_SSRS holds SOG_ReportDataCapture, the class that captures the data a report data provider filled, for the
     tool's preview (Data, Import...). This script:
     1. puts the SOG_SSRS package into the packages folder: a link to this folder (-Mode Link, the default: edits made
-       in Visual Studio land here) or a copy (-Mode Copy);
+       in Visual Studio land here) or a copy (-Mode Copy). A link also gives NETWORK SERVICE, the account of the AOS
+       and the batch service, read access to this folder's SOG_SSRS: without it neither starts;
     2. builds it with the X++ compiler (xppc) of that packages folder, as Visual Studio's "Build model" does;
     3. says what is left: restart the web service (iisreset) so the AOS loads the new model, and refresh the models
        in Visual Studio (Dynamics 365, Model management, Refresh models) to see it there.
@@ -23,7 +24,8 @@
     Link (default) or Copy.
 
 .PARAMETER Uninstall
-    Removes SOG_SSRS from the packages folder (the link only, or the copy) and builds nothing.
+    Removes SOG_SSRS from the packages folder (the link only, or the copy) and builds nothing. The read access given for
+    a link stays.
 
 .EXAMPLE
     .\install-SOG_SSRS.ps1
@@ -73,6 +75,11 @@ if ($Uninstall) {
 }
 
 if ($Mode -eq 'Link') {
+    # The AOS and the batch service run as NETWORK SERVICE (S-1-5-20) and read a link with its target's permissions.
+    # One unreadable package, such as a clone under C:\Users, stops both at start-up.
+    icacls "$source" /grant '*S-1-5-20:(OI)(CI)RX' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not give NETWORK SERVICE read access to $source. Nothing was linked." }
+    Write-Host "Gave NETWORK SERVICE read access to $source."
     cmd /c mklink /J "$target" "$source" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not link $target to $source." }
     Write-Host "Linked $target to $source."
