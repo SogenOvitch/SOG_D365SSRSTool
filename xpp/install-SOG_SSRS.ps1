@@ -8,10 +8,11 @@
     1. puts the SOG_SSRS package into the packages folder: a link to this folder (-Mode Link, the default: edits made
        in Visual Studio land here) or a copy (-Mode Copy). A link also gives NETWORK SERVICE, the account of the AOS
        and the batch service, read access to this folder's SOG_SSRS: without it neither starts;
-    2. builds it with the X++ compiler (xppc) of that packages folder, as Visual Studio's "Build model" does;
+    2. builds it with the X++ compiler (xppc) and the label compiler (LabelC) of that packages folder, as Visual Studio's
+       "Build model" does;
     3. says what is left: restart the web service (iisreset) so the AOS loads the new model, and refresh the models
        in Visual Studio (Dynamics 365, Model management, Refresh models) to see it there.
-    Nothing else is changed: no database synchronization is needed (the model has classes only).
+    Nothing else is changed: no database synchronization is needed (the model has classes and labels only).
 
     Run it as administrator on the devbox, with Visual Studio closed or the model not open. For other environments
     build a deployable package from Visual Studio or the build pipeline instead.
@@ -86,10 +87,9 @@ if ($Mode -eq 'Link') {
 }
 else {
     Copy-Item -Recurse $source $target
-    Get-ChildItem $target -Directory -Recurse | Where-Object { $_.Name -in 'bin', 'XppMetadata' } | Remove-Item -Recurse -Force
+    Get-ChildItem $target -Directory -Recurse | Where-Object { $_.Name -in 'bin', 'XppMetadata', 'Resources' } | Remove-Item -Recurse -Force
     Write-Host "Copied $source to $target."
 }
-
 
 $output = Join-Path $target 'bin'
 $log = Join-Path $target 'BuildModelResult.log'
@@ -99,6 +99,10 @@ New-Item -ItemType Directory -Force $output | Out-Null
 $exit = $LASTEXITCODE
 Get-Content $log | Where-Object { $_ -match '^(Compile Error|Errors|Warnings)' } | ForEach-Object { Write-Host $_ }
 if ($exit -ne 0) { throw "The build of $model failed (xppc exit code $exit): see $log." }
+
+# The X++ compiler leaves the label files out: without this, D365 shows the ids instead of the texts.
+$labels = & (Join-Path $PackagesFolder 'bin\LabelC.exe') "-metadata=$PackagesFolder" "-output=$target" "-modelmodule=$model"
+if ($LASTEXITCODE -ne 0) { $labels | Out-Host; throw "The labels of $model could not be compiled (LabelC exit code $LASTEXITCODE)." }
 
 Write-Host "Built $model into $output."
 Write-Host 'Left to do: restart the web service (iisreset), then refresh the models in Visual Studio.'

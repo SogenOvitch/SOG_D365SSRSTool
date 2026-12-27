@@ -1,0 +1,28 @@
+﻿CapturedTables=Captured %1 tables of %2. In D365SSRSTool, open the report, then Data, Import... in its preview.
+ ;SOG_SSRS
+CaptureReportDataForTool=Capture report data for D365SSRSTool
+ ;SOG_SSRS
+DataProviderOfLastRun=Data provider of the last run
+ ;SOG_SSRS
+LastRunPrintThenCapture=Last run: print a document report to screen, keep the viewer open, then capture its data provider.
+ ;SOG_SSRS
+NameDataProviderOfLastRunOrReport=Name the data provider of the last run, or a report to run.
+ ;SOG_SSRS
+NoReportDataProviderPreviewFillsQueryDatasets=%1 has no report data provider: the preview fills query datasets itself.
+ ;SOG_SSRS
+NoRunOpenPrintThenCapture=No run of %1 is open: print the report to screen and keep the viewer open while capturing.
+ ;SOG_SSRS
+NotPreProcessedDataGoneOnceReportShown=%1 is not pre-processed: its data is gone once the report is shown. Give the report to run instead.
+ ;SOG_SSRS
+OnlyFirstRowsKept=Only the first %1 rows were kept of: %2.
+ ;SOG_SSRS
+OrRunReportParametersAskedNextThenDataProviderRuns=Or run a report (Report.Design): its parameters are asked next, then its data provider runs here.
+ ;SOG_SSRS
+PreProcessedPrintToScreenThenCaptureLastRun=%1 is pre-processed: print %2 to screen from where it is printed, keep the viewer open, then capture the last run of %1.
+ ;SOG_SSRS
+ReportToRun=Report to run
+ ;SOG_SSRS
+RowsPerTableAtMost=Rows per table at most
+ ;SOG_SSRS
+RunHasNoAnymorePrintAgain=The run of %1 has no %2 any more: print the report again and keep the viewer open.
+ ;SOG_SSRS

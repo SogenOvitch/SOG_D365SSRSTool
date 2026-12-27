@@ -426,6 +426,9 @@ FodyWeavers.xsd
 #*.lscache
 
 # D365 Finance and Operations: build output of the X++ model
+xpp/*/Resources/
+BPCheck*.xml
+CompileLabels.xml
 XppMetadata/
 BuildModelResult*
 BuildProjectResult*

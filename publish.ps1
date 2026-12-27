@@ -57,9 +57,10 @@ Get-ChildItem $Output -Recurse -Include '*.pdb', '*.xml' |
 # The SOG_SSRS model (X++ sources and its install script), after the clean-up above: its elements are XML files.
 $xppOutput = Join-Path $Output 'xpp'
 Write-Host "Copying the SOG_SSRS model to $xppOutput"
-Copy-Item -Recurse (Join-Path $PSScriptRoot 'xpp') $xppOutput
-Get-ChildItem $xppOutput -Directory -Recurse | Where-Object { $_.Name -in 'bin', 'XppMetadata' } | Remove-Item -Recurse -Force
-Get-ChildItem $xppOutput -File -Recurse -Include 'BuildModelResult*', 'BuildProjectResult*' | Remove-Item -Force
+New-Item -ItemType Directory (Join-Path $xppOutput 'SOG_SSRS') | Out-Null
+Copy-Item (Join-Path $PSScriptRoot 'xpp\*.ps1') $xppOutput
+# Not what a build adds beside them (bin, Resources, XppMetadata, logs).
+Copy-Item -Recurse (Join-Path $PSScriptRoot 'xpp\SOG_SSRS\Descriptor'), (Join-Path $PSScriptRoot 'xpp\SOG_SSRS\SOG_SSRS') (Join-Path $xppOutput 'SOG_SSRS')
 
 # The licences of what is shipped: the packages whose assemblies are in the output (a package used to build only has
 # '_._' placeholders in NuGet's assets file), and the .NET runtime inside the exe.
