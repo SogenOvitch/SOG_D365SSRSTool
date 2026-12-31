@@ -14,6 +14,14 @@ public sealed class InverseBoolConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
 }
 
+/// <summary>Collapsed when true, the opposite of WPF's BooleanToVisibilityConverter.</summary>
+public sealed class BoolToCollapsedConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is true ? Visibility.Collapsed : Visibility.Visible;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 /// <summary>Visible when the value is null (<see cref="WhenNull"/> true) or when it is not (false).</summary>
 public sealed class NullToVisibilityConverter : IValueConverter
 {

@@ -28,7 +28,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Explorer = explorer;
         Design = design;
         Preview = preview;
-        Design.PackagesFolder = explorer.PackagesFolder;
+        Design.PackagesFolder = explorer.MetadataFolder;
         Design.ValidateRdl ??= (rdl, cancellationToken) => Preview.ValidateAsync(rdl, cancellationToken);   // the preview's engine
         Design.DeployReport ??= Preview.DeployAsync;                                                       // the same engine
         Design.RestoreDataSets ??= Preview.RestoreAsync;
@@ -53,7 +53,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     /// <summary>The dialog's model for a new report of the packages folder, the model filtered on proposed.</summary>
     public async Task<NewReportViewModel> CreateNewReportAsync()
     {
-        string folder = Explorer.PackagesFolder;
+        string folder = Explorer.MetadataFolder;
         IReadOnlyList<ModelDescriptor> models = await Task.Run(() => NewReportViewModel.ModelsOf(folder));
         return new NewReportViewModel(models, Explorer.AllReports, new NewDataSetViewModel(Preview.FindSourcesAsync), Preview.CreateReportAsync, Explorer.ModelFilter ?? Design.Report?.Model);
     }
@@ -83,8 +83,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void OnExplorerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ExplorerViewModel.PackagesFolder))
-            Design.PackagesFolder = Explorer.PackagesFolder;
+        if (e.PropertyName == nameof(ExplorerViewModel.MetadataFolder))
+            Design.PackagesFolder = Explorer.MetadataFolder;
         else if (e.PropertyName == nameof(ExplorerViewModel.SelectedReport) && Explorer.SelectedReport != Design.Report)
         {
             // A search that hides the report shown leaves it shown while it has edits not saved.

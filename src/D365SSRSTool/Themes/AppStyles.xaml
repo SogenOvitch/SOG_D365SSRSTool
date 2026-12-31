@@ -12,6 +12,7 @@
     <local:NotNullConverter x:Key="NotNullToBool" />
     <local:RdlColorConverter x:Key="RdlColor" />
     <BooleanToVisibilityConverter x:Key="BoolToVisible" />
+    <local:BoolToCollapsedConverter x:Key="BoolToCollapsed" />
 
     <!-- MatchBrush and SearchableTreeItem (the trees' search) come from WpfKit's Dark.xaml. -->
 

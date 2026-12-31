@@ -57,14 +57,39 @@
                         <TextBlock Style="{StaticResource PaneHeader}" Text="Reports" />
                     </DockPanel>
 
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Packages folder" />
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Margin="4,0,0,0" Content="Browse..." Click="BrowsePackagesFolder_Click"
-                                ToolTip="Choose the PackagesLocalDirectory (the folder holding every package)." />
-                        <TextBox x:Name="PackagesFolderBox" Text="{Binding PackagesFolder, UpdateSourceTrigger=LostFocus}"
-                                 KeyDown="PackagesFolderBox_KeyDown"
-                                 ToolTip="Press Enter to list the reports of this folder." />
-                    </DockPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Environment" />
+                    <ComboBox x:Name="SourceBox" ItemsSource="{Binding Sources}" DisplayMemberPath="Title" SelectedValuePath="Source"
+                              SelectedValue="{Binding Source}" SelectionChanged="SourceBox_SelectionChanged"
+                              IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBool}}"
+                              ToolTip="Automatic: the packages folder of this development box; without one, the unified developer environment (UDE) Visual Studio is configured for." />
+
+                    <StackPanel Visibility="{Binding IsUnified, Converter={StaticResource BoolToVisible}}">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Your models" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Margin="4,0,0,0" Content="Browse..." Click="BrowseOwnModelsFolder_Click"
+                                    ToolTip="Choose the folder of your own packages." />
+                            <TextBox Text="{Binding OwnModelsFolder, UpdateSourceTrigger=LostFocus}" KeyDown="PackagesFolderBox_KeyDown"
+                                     ToolTip="The folder for your own metadata. Empty it and press Enter to read it from Visual Studio's configuration." />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Microsoft packages" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Margin="4,0,0,0" Content="Browse..." Click="BrowseReferenceFolder_Click"
+                                    ToolTip="Choose the PackagesLocalDirectory downloaded for the environment." />
+                            <TextBox Text="{Binding ReferenceFolders, UpdateSourceTrigger=LostFocus}" KeyDown="PackagesFolderBox_KeyDown"
+                                     ToolTip="The folders for reference metadata, separated by ';'. Empty it and press Enter to read them from Visual Studio's configuration." />
+                        </DockPanel>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsUnified, Converter={StaticResource BoolToCollapsed}}">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Packages folder" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Margin="4,0,0,0" Content="Browse..." Click="BrowsePackagesFolder_Click"
+                                    ToolTip="Choose the PackagesLocalDirectory (the folder holding every package)." />
+                            <TextBox x:Name="PackagesFolderBox" Text="{Binding PackagesFolder, UpdateSourceTrigger=LostFocus}"
+                                     KeyDown="PackagesFolderBox_KeyDown"
+                                     ToolTip="Press Enter to list the reports of this folder." />
+                        </DockPanel>
+                    </StackPanel>
 
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Model" />
                     <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}"

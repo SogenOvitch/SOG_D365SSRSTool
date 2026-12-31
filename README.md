@@ -73,6 +73,7 @@ later shows what it brings before anything is written.
   - [Build from the source](#build-from-the-source)
 - [Using the tool](#using-the-tool)
   - [Find a report](#find-a-report)
+  - [Unified developer environment](#unified-developer-environment)
   - [Create a report](#create-a-report)
   - [Edit the design](#edit-the-design)
   - [Text, paragraphs and HTML](#text-paragraphs-and-html)
@@ -113,6 +114,8 @@ later shows what it brings before anything is written.
   class), as in Visual Studio.
 - **Careful saves**: only the design you edited is written, checked against the report schema first, and read back after.
 - **Deploy** to the report server of the machine.
+- **Unified developer environment** (UDE, preview of the support): your models and Microsoft's packages read from their two
+  folders, for designing and previewing reports.
 
 ## Requirements
 
@@ -121,6 +124,7 @@ later shows what it brings before anything is written.
 | Browse and edit report designs | Windows and access to a packages folder (`PackagesLocalDirectory`) |
 | Preview, save, create a report, change datasets, deploy | A one-box development environment (devbox) with Visual Studio 2022 or later and its Finance & Operations development tools |
 | Deploy | The *SQL Server Reporting Services* service running on that machine, and usually the tool started as administrator |
+| Browse, edit and preview on a unified developer environment | Visual Studio 2022 with its Finance & Operations development tools, and the metadata downloaded. See [Unified developer environment](#unified-developer-environment) |
 | Build the tool | The devbox above, plus the [.NET 10 SDK](https://dotnet.microsoft.com/download) and the .NET Framework 4.8 developer pack (part of Visual Studio's *.NET desktop development* workload) |
 
 The published tool brings its own .NET runtime: nothing else to install to run it.
@@ -212,6 +216,27 @@ Choose a model or type part of a name; the list follows. A report may hold sever
 
 The **Outline** tab lists the items of the design, and **Report data** its datasets, fields and parameters. Selecting a
 field or a parameter highlights in green the items that use it.
+
+### Unified developer environment
+
+On a UDE, D365 runs in the cloud and the metadata is in two folders of your machine: your models, and Microsoft's packages.
+**Environment**, at the top left, says which setup the tool uses:
+
+| Environment | What it reads |
+|---|---|
+| **Automatic** (default) | The packages folder of a devbox. Only if there is none, the UDE Visual Studio is configured for |
+| **Development box** | One packages folder, never a UDE |
+| **Unified (UDE)** | The two folders, also on a machine that has a devbox's packages folder |
+
+**Your models** and **Microsoft packages** come from Visual Studio's configuration. To use other folders, type or browse to
+them; to come back to the configuration, empty the field and press Enter.
+
+- The support has been tested with the two folders on a devbox, not yet on a real UDE.
+- There is no report server on the machine: do not use **Deploy...**, deploy your model from Visual Studio.
+- **New report**, and changing datasets or parameters, may be refused: they still read a devbox's Visual Studio configuration.
+- Fields of a query dataset cannot be read: they need D365 on the machine.
+- The two folders are shown to the tool as one, made of links, in `%LOCALAPPDATA%\D365SSRSTool\links`. To delete it, use
+  `cmd /c rmdir /s /q "%LOCALAPPDATA%\D365SSRSTool\links"`, which removes the links and leaves the packages alone.
 
 ### Create a report
 
@@ -417,6 +442,7 @@ then on.
 |---|---|
 | Settings (window, panes, packages folder) | `%APPDATA%\D365SSRSTool\settings.json` |
 | Data profiles | `%LOCALAPPDATA%\D365SSRSTool\profiles\<Report>\<Name>.json` |
+| Links to the two folders of a [unified environment](#unified-developer-environment) | `%LOCALAPPDATA%\D365SSRSTool\links` |
 | Rendered pages, deleted on exit | `%TEMP%\D365SSRSTool` |
 
 For tests or automation, environment variables point elsewhere: `D365SSRSTOOL_SETTINGS` (settings file),

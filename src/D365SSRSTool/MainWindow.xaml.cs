@@ -39,7 +39,10 @@ public partial class MainWindow : Window
         AppSettings s = settings.Settings;
         this.ApplyPlacement(s.Window);
         if (s.ExplorerWidth >= ExplorerColumn.MinWidth) ExplorerColumn.Width = new GridLength(s.ExplorerWidth);
+        viewModel.Explorer.Source = s.Environment;
         viewModel.Explorer.PackagesFolder = s.PackagesFolder;
+        viewModel.Explorer.OwnModelsFolder = s.OwnModelsFolder;
+        viewModel.Explorer.ReferenceFolders = s.ReferenceFolders;
         if (!string.IsNullOrEmpty(s.SelectedModel)) viewModel.Explorer.SelectedModel = s.SelectedModel;
         Share(ReportListRow, DesignTreeRow, s.ReportListShare);
         Share(PropertiesColumn, ExpressionColumn, s.PropertiesShare);
@@ -139,7 +142,10 @@ public partial class MainWindow : Window
         AppSettings s = _settings.Settings;
         s.Window = this.CapturePlacement();
         s.ExplorerWidth = ExplorerColumn.ActualWidth;
+        s.Environment = _viewModel.Explorer.Source;
         s.PackagesFolder = _viewModel.Explorer.PackagesFolder;
+        s.OwnModelsFolder = _viewModel.Explorer.OwnModelsFolderSetting;
+        s.ReferenceFolders = _viewModel.Explorer.ReferenceFoldersSetting;
         s.SelectedModel = _viewModel.Explorer.ModelFilter ?? string.Empty;
         s.ReportListShare = ShareOf(ReportListRow.ActualHeight, DesignTreeRow.ActualHeight, s.ReportListShare);
         s.PropertiesShare = ShareOf(PropertiesColumn.ActualWidth, ExpressionColumn.ActualWidth, s.PropertiesShare);
@@ -302,17 +308,28 @@ public partial class MainWindow : Window
     private static double ShareOf(double first, double second, double fallback) =>
         first + second > 0 ? Math.Round(first / (first + second), 3) : fallback;
 
-    private async void BrowsePackagesFolder_Click(object sender, RoutedEventArgs e)
+    private void BrowsePackagesFolder_Click(object sender, RoutedEventArgs e) =>
+        BrowseFolder("PackagesLocalDirectory (the folder holding every package)", _viewModel.Explorer.PackagesFolder, folder => _viewModel.Explorer.PackagesFolder = folder);
+
+    private void BrowseOwnModelsFolder_Click(object sender, RoutedEventArgs e) =>
+        BrowseFolder("The folder of your own packages", _viewModel.Explorer.OwnModelsFolder, folder => _viewModel.Explorer.OwnModelsFolder = folder);
+
+    private void BrowseReferenceFolder_Click(object sender, RoutedEventArgs e) =>
+        BrowseFolder("Microsoft's PackagesLocalDirectory", _viewModel.Explorer.ReferenceFolders.Split(';')[0].Trim(), folder => _viewModel.Explorer.ReferenceFolders = folder);
+
+    private async void BrowseFolder(string title, string current, Action<string> choose)
     {
-        var dialog = new OpenFolderDialog
-        {
-            Title = "PackagesLocalDirectory (the folder holding every package)",
-            InitialDirectory = _viewModel.Explorer.PackagesFolder,
-        };
+        var dialog = new OpenFolderDialog { Title = title, InitialDirectory = current };
         if (dialog.ShowDialog(this) != true) return;
 
-        _viewModel.Explorer.PackagesFolder = dialog.FolderName;
+        choose(dialog.FolderName);
         await _viewModel.Explorer.LoadAsync();
+    }
+
+    /// <summary>Another environment chosen: its reports are listed. Not while the window is set up from the settings.</summary>
+    private async void SourceBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsLoaded) await _viewModel.Explorer.LoadAsync();
     }
 
     private void OutlineTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)

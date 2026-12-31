@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using D365SSRSTool.Core.Catalog;
 using WpfKit.Windows;
 
 namespace D365SSRSTool;
@@ -18,6 +20,16 @@ public sealed class AppSettings
 
     /// <summary>The PackagesLocalDirectory last opened; empty: detect it.</summary>
     public string PackagesFolder { get; set; } = string.Empty;
+
+    /// <summary>Where the metadata comes from; Automatic: a development box, else a unified environment.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public MetadataSource Environment { get; set; }
+
+    /// <summary>Unified environment: the folder of the developer's models; empty: as Visual Studio is configured.</summary>
+    public string OwnModelsFolder { get; set; } = string.Empty;
+
+    /// <summary>Unified environment: the reference folders, separated by ';'; empty: as Visual Studio is configured.</summary>
+    public string ReferenceFolders { get; set; } = string.Empty;
 
     /// <summary>The model filter last used; empty: every model.</summary>
     public string SelectedModel { get; set; } = string.Empty;

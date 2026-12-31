@@ -9,7 +9,7 @@ namespace D365SSRSTool.Core.ViewModels;
 
 /// <summary>
 /// The report explorer: a PackagesLocalDirectory, the models that hold reports, and the reports filtered by model
-/// and by name.
+/// and by name. On a unified developer environment, two folders stand for the PackagesLocalDirectory (<see cref="MetadataLocator"/>).
 /// </summary>
 public sealed partial class ExplorerViewModel : ObservableObject
 {
@@ -18,6 +18,7 @@ public sealed partial class ExplorerViewModel : ObservableObject
 
     private readonly Func<string, ReportCatalog> _loadCatalog;
     private ReportCatalog _catalog = ReportCatalog.Empty;
+    private (string Own, string Reference) _detected = (string.Empty, string.Empty);   // the unified environment's folders as last detected
 
     public ExplorerViewModel(ActivityTracker? activities = null) : this(ReportCatalog.Load, activities)
     {
@@ -30,11 +31,51 @@ public sealed partial class ExplorerViewModel : ObservableObject
         Activities = activities ?? new ActivityTracker();
     }
 
+    /// <summary>How the metadata of the machine is found (replaced by tests).</summary>
+    public MetadataLocator Locator { get; init; } = new();
+
     /// <summary>What the app is busy with (shared with the other panes): listing the reports.</summary>
     public ActivityTracker Activities { get; }
 
+    public IReadOnlyList<MetadataSourceChoice> Sources { get; } =
+    [
+        new(MetadataSource.Automatic, "Automatic"),
+        new(MetadataSource.DevelopmentBox, "Development box"),
+        new(MetadataSource.Unified, "Unified (UDE)"),
+    ];
+
+    /// <summary>The user's choice; <see cref="IsUnified"/> says what it came to.</summary>
+    [ObservableProperty]
+    public partial MetadataSource Source { get; set; }
+
+    /// <summary>The metadata is a unified environment's: chosen, or found by Automatic for want of a packages folder.</summary>
+    [ObservableProperty]
+    public partial bool IsUnified { get; private set; }
+
+    /// <summary>The PackagesLocalDirectory of a development box; empty: detect it.</summary>
     [ObservableProperty]
     public partial string PackagesFolder { get; set; } = string.Empty;
+
+    /// <summary>Unified environment: the folder of the developer's models; empty: as Visual Studio is configured.</summary>
+    [ObservableProperty]
+    public partial string OwnModelsFolder { get; set; } = string.Empty;
+
+    /// <summary>Unified environment: Microsoft's packages, and other reference folders, separated by ';'; empty: as Visual Studio is configured.</summary>
+    [ObservableProperty]
+    public partial string ReferenceFolders { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The packages folder everything is read from and saved to: <see cref="PackagesFolder"/>, or the links to the two
+    /// folders of a unified environment.
+    /// </summary>
+    [ObservableProperty]
+    public partial string MetadataFolder { get; private set; } = string.Empty;
+
+    /// <summary>The folder to save in the settings: empty when it is what Visual Studio is configured for, which changes with each version.</summary>
+    public string OwnModelsFolderSetting => Same(OwnModelsFolder, _detected.Own) ? string.Empty : OwnModelsFolder;
+
+    /// <summary>As <see cref="OwnModelsFolderSetting"/>, for the reference folders.</summary>
+    public string ReferenceFoldersSetting => Same(ReferenceFolders, _detected.Reference) ? string.Empty : ReferenceFolders;
 
     [ObservableProperty]
     public partial string SelectedModel { get; set; } = AllModels;
@@ -62,42 +103,82 @@ public sealed partial class ExplorerViewModel : ObservableObject
     public string? ModelFilter => SelectedModel == AllModels ? null : SelectedModel;
 
     /// <summary>
-    /// Opens <see cref="PackagesFolder"/>, or the detected PackagesLocalDirectory when none is set. A saved model
-    /// filter that no longer holds reports falls back to every model.
+    /// Opens <see cref="PackagesFolder"/>, or the detected PackagesLocalDirectory when none is set, or else the unified
+    /// environment detected (<see cref="Source"/> can ask for either). A saved model filter that no longer holds reports
+    /// falls back to every model.
     /// </summary>
     [RelayCommand]
     public async Task LoadAsync()
     {
-        if (string.IsNullOrWhiteSpace(PackagesFolder))
-            PackagesFolder = PackagesLocalDirectory.Detect() ?? string.Empty;
+        if (Source != MetadataSource.Unified && string.IsNullOrWhiteSpace(PackagesFolder))
+            PackagesFolder = Locator.DetectDevelopmentBox() ?? string.Empty;
 
-        if (string.IsNullOrWhiteSpace(PackagesFolder) || !PackagesLocalDirectory.LooksValid(PackagesFolder))
+        // A folder that is set is never replaced by the unified environment, even a wrong one: the user is told instead.
+        IsUnified = Source == MetadataSource.Unified ||
+                    (Source == MetadataSource.Automatic && string.IsNullOrWhiteSpace(PackagesFolder) && Locator.DetectUnified() is not null);
+        if (IsUnified)
         {
-            _catalog = ReportCatalog.Empty;
-            RefreshModels();
-            ApplyFilter();
-            Status = string.IsNullOrWhiteSpace(PackagesFolder)
-                ? "No PackagesLocalDirectory found: choose one."
-                : $"Not a packages folder (no package with a Descriptor folder): {PackagesFolder}";
+            await LoadUnifiedAsync();
             return;
         }
 
+        MetadataFolder = PackagesFolder;
+        if (string.IsNullOrWhiteSpace(PackagesFolder) || !PackagesLocalDirectory.LooksValid(PackagesFolder))
+        {
+            ShowNothing(string.IsNullOrWhiteSpace(PackagesFolder)
+                ? "No PackagesLocalDirectory found: choose one."
+                : $"Not a packages folder (no package with a Descriptor folder): {PackagesFolder}");
+            return;
+        }
+
+        string folder = PackagesFolder;
+        await ListAsync(folder, () => folder);
+    }
+
+    private async Task LoadUnifiedAsync()
+    {
+        // What was detected before is detected again: Visual Studio's configuration follows the version of the environment.
+        bool own = OwnModelsFolderSetting.Length == 0, reference = ReferenceFoldersSetting.Length == 0;
+        if (own || reference)
+        {
+            UnifiedEnvironment? environment = Locator.DetectUnified();
+            _detected = (environment?.ModelStoreFolder ?? string.Empty, string.Join("; ", environment?.ReferencePackagesPaths ?? []));
+            if (own) OwnModelsFolder = _detected.Own;
+            if (reference) ReferenceFolders = _detected.Reference;
+        }
+
+        string[] folders = [.. ReferenceFolders.Split(';').Prepend(OwnModelsFolder).Select(f => f.Trim()).Where(f => f.Length > 0)];
+        string? problem = string.IsNullOrWhiteSpace(OwnModelsFolder) || string.IsNullOrWhiteSpace(ReferenceFolders)
+            ? "No unified environment is configured in Visual Studio: choose the folder of your models and Microsoft's packages folder."
+            : folders.FirstOrDefault(f => !Directory.Exists(f)) is { } missing ? $"Folder not found: {missing}"
+            : !folders.Skip(1).Any(PackagesLocalDirectory.LooksValid) ? $"Not a packages folder (no package with a Descriptor folder): {ReferenceFolders}"
+            : null;
+        if (problem is not null)
+        {
+            MetadataFolder = string.Empty;
+            ShowNothing(problem);
+            return;
+        }
+        await ListAsync(OwnModelsFolder.Trim(), () => Locator.Merge(folders));
+    }
+
+    /// <summary>Lists the reports of the packages folder <paramref name="open"/> gives, in the background.</summary>
+    private async Task ListAsync(string shown, Func<string> open)
+    {
         IsLoading = true;
-        Status = $"Listing reports in {PackagesFolder}...";
-        using ActivityTracker.Activity activity = Activities.Begin($"Listing the reports of {PackagesFolder}...");
+        Status = $"Listing reports in {shown}...";
+        using ActivityTracker.Activity activity = Activities.Begin($"Listing the reports of {shown}...");
         try
         {
-            string folder = PackagesFolder;
+            string folder = await Task.Run(open);
+            MetadataFolder = folder;
             _catalog = await Task.Run(() => _loadCatalog(folder));
             RefreshModels();
             ApplyFilter();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            _catalog = ReportCatalog.Empty;
-            RefreshModels();
-            ApplyFilter();
-            Status = $"Could not list the reports: {ex.Message}";
+            ShowNothing($"Could not list the reports: {ex.Message}");
         }
         finally
         {
@@ -114,6 +195,22 @@ public sealed partial class ExplorerViewModel : ObservableObject
         if (!report.Name.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase)) SearchText = string.Empty;
         ApplyFilter();
         SelectedReport = report;
+    }
+
+    private void ShowNothing(string status)
+    {
+        _catalog = ReportCatalog.Empty;
+        RefreshModels();
+        ApplyFilter();
+        Status = status;
+    }
+
+    private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    // Set on a development box, the folder is in use at once, as it always was, before its reports are listed.
+    partial void OnPackagesFolderChanged(string value)
+    {
+        if (!IsUnified) MetadataFolder = value;
     }
 
     partial void OnSelectedModelChanged(string value) => ApplyFilter();
