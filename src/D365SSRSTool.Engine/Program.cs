@@ -33,6 +33,8 @@ namespace D365SSRSTool.Engine
                    Studio; compare with the stored fields and parameters. Saves nothing.
                      --report <name>, --sample <n>, --seed <n>   as above
                      --empty           empty every dataset first (rebuild from scratch)
+                     --offline         read query datasets from the metadata, as on a unified environment, not from D365
+                     --out <folder>    write the restored fields and parameters there, one text file per report
 
   probe-deploy     Build then deploy, as the app's Deploy: generate the server RDL of reports into a scratch folder and
                    deploy it to the report server with the deployer of Visual Studio's build. CHANGES THE REPORT SERVER.
@@ -126,7 +128,9 @@ namespace D365SSRSTool.Engine
                         options.Values("report"),
                         int.TryParse(options.Value("sample"), out int restoreSample) ? restoreSample : 0,
                         int.TryParse(options.Value("seed"), out int restoreSeed) ? restoreSeed : 1,
-                        options.Value("empty") != null);
+                        options.Value("empty") != null,
+                        options.Value("offline") != null,
+                        options.Value("out"));
 
                 case "probe-deploy":
                     return DeployProbe.Run(

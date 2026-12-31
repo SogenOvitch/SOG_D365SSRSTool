@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using D365SSRSTool.Engine.Metadata;
 using D365KnowledgeBase.Devbox;
@@ -11,12 +12,12 @@ namespace D365SSRSTool.Engine.Probes
     /// <summary>
     /// Check over many reports: does the designer's dataset "Restore" (fields and parameters computed from the data provider
     /// class, the query or the enum) run outside Visual Studio? Each report is restored with
-    /// <see cref="ReportRefresher.WithRefreshedDataSets"/>, as stored (what the designer's command does) or with every
+    /// <see cref="ReportRefresher.WithRestoredDataSets"/>, as stored (what the designer's command does) or with every
     /// dataset emptied first, and compared with what Visual Studio stored. Nothing is saved.
     /// </summary>
     internal static class DatasetRestoreProbe
     {
-        public static int Run(string packagesFolder, IList<string> reportNames, int sample, int seed, bool emptyFirst)
+        public static int Run(string packagesFolder, IList<string> reportNames, int sample, int seed, bool emptyFirst, bool offline, string outputFolder)
         {
             List<string> names = reportNames.Count > 0 ? reportNames.ToList() : ReportSample.Pick(packagesFolder, sample, seed);
             if (names.Count == 0)
@@ -26,6 +27,8 @@ namespace D365SSRSTool.Engine.Probes
             }
 
             MetaModelUtils.Init(packagesFolder);   // ReportRefresher starts the design-time services it needs outside Visual Studio
+            if (offline) OfflineQueries.Use();
+            if (outputFolder != null) Directory.CreateDirectory(outputFolder);
             int same = 0, renamed = 0, different = 0, failed = 0;
             Console.WriteLine($"Dataset restore of {names.Count} report(s), {(emptyFirst ? "datasets emptied first" : "datasets as stored (the designer's Restore)")}");
             foreach (string name in names)
@@ -45,7 +48,8 @@ namespace D365SSRSTool.Engine.Probes
                             dataSet.Parameters = new KeyedObjectCollection<AxReportDataSetParameter>();
                         }
                     }
-                    AxReport restored = ReportRefresher.WithRefreshedDataSets(input, MetaModelUtils.ServiceProvider);
+                    AxReport restored = ReportRefresher.WithRestoredDataSets(input, MetaModelUtils.ServiceProvider, null);
+                    if (outputFolder != null) File.WriteAllLines(Path.Combine(outputFolder, name + ".txt"), Signature(restored, withNames: true));
 
                     // What the data is (dataset, query path, type), then what it is called.
                     List<string> expected = Signature(stored, withNames: false);
@@ -75,7 +79,7 @@ namespace D365SSRSTool.Engine.Probes
                 {
                     failed++;
                     Console.WriteLine($"FAIL   {name}: {ex.GetType().Name}: {ex.Message}");
-                    foreach (string frame in (ex.StackTrace ?? "").Split('\n').Take(4)) Console.WriteLine("         " + frame.Trim());
+                    foreach (string frame in (ex.StackTrace ?? "").Split('\n').Take(12)) Console.WriteLine("         " + frame.Trim());
                 }
             }
 

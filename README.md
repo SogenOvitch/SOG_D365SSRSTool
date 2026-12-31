@@ -234,8 +234,10 @@ them; to come back to the configuration, empty the field and press Enter.
 
 - The support has been tested with the two folders on a devbox, not yet on a real UDE.
 - There is no report server on the machine, so **Deploy...** is hidden: deploy your model from Visual Studio.
-- A query dataset cannot be added or restored: its fields are read through a D365 running on the machine. Data provider classes
-  and enums work.
+- The fields of a query dataset are read from the metadata, as there is no D365 on the machine to ask. Two differences with a
+  devbox:
+  - a field whose configuration key is off in your D365 is listed all the same: do not use it in the report;
+  - a composite query cannot be read.
 - The two folders are shown to the tool as one, made of links, in `%LOCALAPPDATA%\D365SSRSTool\links`. To delete it, use
   `cmd /c rmdir /s /q "%LOCALAPPDATA%\D365SSRSTool\links"`, which removes the links and leaves the packages alone.
 

@@ -19,6 +19,7 @@
        folder (Hosting\FnoAssemblyResolver). Not taken from PackagesLocalDirectory\bin: several are missing there, and the
        others are the AOS's build, not the one Visual Studio runs. -->
   <ItemGroup>
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Framework.Services.Platform.Client" />
     <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Framework.Xlnt.XppCore" />
     <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Framework.Xlnt.XReference.XReferenceProviders" />
     <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Metadata" />

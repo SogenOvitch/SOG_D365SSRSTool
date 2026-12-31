@@ -47,7 +47,7 @@ namespace D365SSRSTool.Engine.Hosting
                 {
                     return ReportRefresher.WithRestoredDataSets(axReport, MetaModelUtils.ServiceProvider, dataSets);
                 }
-                catch (Exception ex) when (ex.GetType().Name == "MetadataServiceException")
+                catch (Exception ex) when (ex.GetType().Name == "MetadataServiceException" && !MetaModelUtils.IsUnified)
                 {
                     // Only queries ask it (MetadataClientOutOfProcess), in Visual Studio too.
                     Console.Error.WriteLine(ex);
