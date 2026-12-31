@@ -478,7 +478,7 @@ public partial class MainWindow : Window
     private async void NewReport_Click(object sender, RoutedEventArgs e)
     {
         NewReportViewModel report = await _viewModel.CreateNewReportAsync();
-        if (new NewReportWindow(report) { Owner = this }.ShowDialog() == true && report.Created is { } created) await _viewModel.ShowCreatedAsync(created);
+        if (new NewReportWindow(report) { Owner = this }.ShowDialog() == true && report.Created is { } created) await _viewModel.ShowCreatedAsync(created, report.Notice);
     }
 
     private async void AddDataSet_Click(object sender, RoutedEventArgs e)

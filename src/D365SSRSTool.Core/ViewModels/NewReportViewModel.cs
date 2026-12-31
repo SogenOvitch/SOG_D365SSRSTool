@@ -69,6 +69,9 @@ public sealed partial class NewReportViewModel : ObservableObject
     /// <summary>The report created; null until then.</summary>
     public ReportEntry? Created { get; private set; }
 
+    /// <summary>What the engine warned of while creating <see cref="Created"/>; empty: nothing.</summary>
+    public string Notice { get; private set; } = string.Empty;
+
     /// <summary>The models of a packages folder that can be changed, by name.</summary>
     public static IReadOnlyList<ModelDescriptor> ModelsOf(string packagesFolder) =>
         [.. ModelDescriptorReader.ReadCustomizable(packagesFolder).OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)];
@@ -106,6 +109,7 @@ public sealed partial class NewReportViewModel : ObservableObject
             CreateReportResponse response = await _create(request, new Progress<string>(step => { if (!answered) Outcome = step; }), cancellationToken);
             answered = true;
             Outcome = response.Succeeded ? string.Empty : response.Messages.FirstOrDefault() ?? "The engine gave no reason.";
+            Notice = DesignViewModel.Warnings(response.Messages);
             if (response.Succeeded) Created = new ReportEntry(request.Report, model.Name, Path.GetFileName(model.PackageFolder), response.File);
             return response.Succeeded;
         }

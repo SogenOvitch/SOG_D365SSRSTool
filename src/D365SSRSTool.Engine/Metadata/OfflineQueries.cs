@@ -11,7 +11,8 @@ using ClientQuery = Microsoft.Dynamics.AX.Framework.Services.Client.QueryMetadat
 namespace D365SSRSTool.Engine.Metadata
 {
     /// <summary>
-    /// The fields of a query dataset read from the metadata on disk instead of asked to D365, for a machine that has none.
+    /// The fields of a query dataset read from the metadata on disk instead of asked to D365, for a machine that has none
+    /// (<see cref="Use"/>) or whose D365 does not answer (<see cref="During{T}"/>).
     /// <para>
     /// The dataset schema builder reads queries through <c>MetadataServiceProxyFactory</c>, which has two sources: the web
     /// services of D365, and a delegate over a metadata provider (<c>ProxyFactoryDelegate</c>). The designer always takes
@@ -29,26 +30,50 @@ namespace D365SSRSTool.Engine.Metadata
         private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
 
         private static readonly object Gate = new object();
+        private static bool _installed;
         private static bool _used;
 
         /// <summary>From now on in this process, queries are read from the metadata. Safe to call more than once.</summary>
         public static void Use()
         {
+            Install();
+            _used = true;
+        }
+
+        /// <summary>Queries are read from the metadata while <paramref name="work"/> runs, then from D365 again.</summary>
+        public static T During<T>(Func<T> work)
+        {
+            Install();
+            bool before = _used;
+            _used = true;
+            try
+            {
+                return work();
+            }
+            finally
+            {
+                _used = before;
+                if (!before) MetadataCache.ClearMetadataCaches();   // what was read is not D365's answer
+            }
+        }
+
+        private static void Install()
+        {
             lock (Gate)
             {
-                if (_used) return;
+                if (_installed) return;
                 PropertyInfo helper = Member(typeof(ReportService).Assembly.GetType(HelperType)?.GetProperty("Instance", Any), HelperType + ".Instance");
                 helper.SetValue(null, InterceptingProxy.Create(helper.PropertyType, helper.GetValue(null), (method, arguments, next) =>
                 {
                     // Called before each query is read.
-                    if (method.Name != "SetWCFProxies") return next();
+                    if (!_used || method.Name != "SetWCFProxies") return next();
                     ReadFromMetadata();
                     return null;
                 }));
                 PropertyInfo cache = Member(typeof(MetadataCache).GetProperty("Cache", Any), nameof(MetadataCache) + ".Cache");
                 cache.SetValue(null, InterceptingProxy.Create(cache.PropertyType, cache.GetValue(null), (method, arguments, next) =>
-                    method.Name == "GetQueryMetadata" ? QueryAnswers.WithChosenFieldsOnly((ClientQuery)next()) : next()));
-                _used = true;
+                    _used && method.Name == "GetQueryMetadata" ? QueryAnswers.WithChosenFieldsOnly((ClientQuery)next()) : next()));
+                _installed = true;
             }
         }
 

@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Reference Include="System.Configuration" />
+    <Reference Include="System.ServiceModel" />   <!-- D365Failure: no answer from D365, or a refusal -->
     <Reference Include="System.Windows.Forms" />   <!-- LocalReport's API names WinForms types -->
     <Reference Include="System.Xml" />
     <Reference Include="System.Xml.Linq" />

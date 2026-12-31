@@ -168,6 +168,13 @@ public sealed partial class DesignViewModel
         _ => 3,
     };
 
+    /// <summary>What the engine warns of in a request that succeeded, without the severity; empty: nothing.</summary>
+    public static string Warnings(IEnumerable<string> messages)
+    {
+        const string warning = "Warning: ";
+        return string.Join(" ", messages.Where(m => m.StartsWith(warning, StringComparison.OrdinalIgnoreCase)).Select(m => m[warning.Length..]));
+    }
+
     private static string Describe(IReadOnlyList<string> dataSets) =>
         dataSets.Count == 1 ? $"the dataset {dataSets[0]}" : $"{dataSets.Count} datasets";
 

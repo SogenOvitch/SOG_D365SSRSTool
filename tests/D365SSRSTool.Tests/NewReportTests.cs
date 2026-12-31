@@ -67,6 +67,19 @@ public sealed class NewReportTests : IDisposable
     }
 
     [Fact]
+    public async Task What_the_engine_warned_of_is_kept_for_after_the_creation()
+    {
+        NewReportViewModel report = New(answer: r => new CreateReportResponse { Succeeded = true, File = "x", Messages = ["Info: a detail", "Warning: read from the metadata."] });
+        report.Name = "MyInvoice";
+        report.HasDataSet = false;
+
+        Assert.True(await report.CreateAsync());
+
+        Assert.Equal("read from the metadata.", report.Notice);
+        Assert.Empty(report.Outcome);
+    }
+
+    [Fact]
     public async Task Why_the_engine_could_not_is_shown()
     {
         NewReportViewModel report = New(answer: _ => new CreateReportResponse { Messages = ["Error: Unable to locate the class named NopeDP."] });

@@ -509,7 +509,8 @@ lists them. `probe-deploy` is the only one that changes the report server.
 | The preview stops answering | **Restart engine**, in the preview's toolbar. Your edits are kept |
 | The preview does not know a change made in Visual Studio (a new field type, a label) | **Restart engine**: it reads the metadata again |
 | A data provider class is not in the list of a new dataset | It was never compiled, for example because it was just pulled from source control. Build its model in Visual Studio, then **Restart engine** |
-| *It does not answer* when adding or restoring a query dataset | D365 is not running on the machine: start its site (AOSService) in IIS, then try again |
+| *D365 does not answer on this machine, so the queries were read from the metadata* | D365 is not running on the development box. The fields shown can be written; only a field whose configuration key is off should not be there. To read them from D365, start its site (AOSService) in IIS and restore again |
+| *D365 does not answer on this machine, and the metadata alone was not enough* | The message gives the reason, for example a composite query or a field that no longer exists. Start D365 (AOSService) in IIS, then try again |
 | Adding or restoring a query dataset takes minutes | D365 has just started and answers its first request slowly: wait, the next ones take seconds |
 | *model not customizable* beside Save | It is a Microsoft model: duplicate the report into your own model |
 | Deploy fails | Start the *SQL Server Reporting Services* service, and start the tool as administrator |

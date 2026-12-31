@@ -25,6 +25,8 @@ public partial class RestoreWindow : Window
                 ? "Its fields and parameters are those the data provider class, query or enum has now. Only the report's datasets and parameters are written; the designs stay as they are."
                 : "No design uses it. The report parameters only it was bound to go with it, unless an expression reads them; those of the framework (AX_...) stay.";
         }
+        Notice.Text = Core.ViewModels.DesignViewModel.Warnings(restore.Messages);
+        Notice.Visibility = Notice.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Changes.ItemsSource = restore.Changes;
         Blocker.Text = restore.Changes.Count > 0 && saveBlocker is not null ? "Not written: " + saveBlocker : string.Empty;
         SaveButton.IsEnabled = restore.Changes.Count > 0 && saveBlocker is null;

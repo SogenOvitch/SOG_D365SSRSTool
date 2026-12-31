@@ -83,7 +83,7 @@ public partial class App
         if (parts.Length > 1) report.Model = report.Models.FirstOrDefault(m => m.Name.Equals(parts[1], StringComparison.OrdinalIgnoreCase)) ?? report.Model;
         if (Argument(args, "--new-dataset") is { } dataSet) await FillAsync(report.DataSet, dataSet);
         else report.HasDataSet = false;
-        if (args.Contains("--write-report", StringComparer.OrdinalIgnoreCase) && await report.CreateAsync()) await main.ShowCreatedAsync(report.Created!);
+        if (args.Contains("--write-report", StringComparer.OrdinalIgnoreCase) && await report.CreateAsync()) await main.ShowCreatedAsync(report.Created!, report.Notice);
         else _newToShow = new NewReportWindow(report);
     }
 

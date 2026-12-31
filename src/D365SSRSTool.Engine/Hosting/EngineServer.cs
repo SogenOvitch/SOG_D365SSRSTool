@@ -40,19 +40,11 @@ namespace D365SSRSTool.Engine.Hosting
                 deployFolder);
             // Restores and parameter changes read and write a copy of the report file in a folder of this process.
             string restoreFolder = Path.Combine(Path.GetTempPath(), "D365SSRSTool", "restore", Process.GetCurrentProcess().Id.ToString());
+            var notes = new List<string>();   // on the restoration of the request being handled
             ScratchReportWorkspace.Restoration restoration = (axReport, dataSets) =>
             {
-                MetaModelUtils.Init(packagesFolder);   // the data provider classes, queries and enums are read from the metadata
-                try
-                {
-                    return ReportRefresher.WithRestoredDataSets(axReport, MetaModelUtils.ServiceProvider, dataSets);
-                }
-                catch (Exception ex) when (ex.GetType().Name == "MetadataServiceException" && !MetaModelUtils.IsUnified)
-                {
-                    // Only queries ask it (MetadataClientOutOfProcess), in Visual Studio too.
-                    Console.Error.WriteLine(ex);
-                    throw new InvalidOperationException("A query's fields are read through the AOS, as in Visual Studio, and it does not answer: start it (the AOSService site), then try again.", ex);
-                }
+                MetaModelUtils.Init(packagesFolder);   // the data provider classes and enums are read from the metadata
+                return DataSetRestoration.Restore(axReport, dataSets, notes);
             };
             ReportWorkspaceFactory workspace = (file, report, folder) => new ScratchReportWorkspace(file, report, folder, restoration);
             var restorer = new DataSetRestorer(workspace, restoreFolder);
@@ -89,7 +81,10 @@ namespace D365SSRSTool.Engine.Hosting
                     }
 
                     if (request.Command == EngineRequest.QuitCommand) break;
-                    Send(protocol, Handle(request, preview, deployer, restorer, parameters, creator, Sources, protocol));
+                    notes.Clear();
+                    EngineResponse response = Handle(request, preview, deployer, restorer, parameters, creator, Sources, protocol);
+                    (response.Restoration?.Messages ?? response.Creation?.Messages)?.AddRange(notes);
+                    Send(protocol, response);
                 }
             }
             try

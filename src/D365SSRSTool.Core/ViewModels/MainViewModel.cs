@@ -59,11 +59,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Lists the report created and opens it.</summary>
-    public async Task ShowCreatedAsync(ReportEntry report)
+    public async Task ShowCreatedAsync(ReportEntry report, string notice = "")
     {
         Explorer.Add(report);
         await OpenTask;
-        if (Design.Report == report) Design.Status = $"Created {report.Name} in {report.Model}. To build it with the model, add it to a Visual Studio project from the AOT.";
+        if (Design.Report == report) Design.Status = $"Created {report.Name} in {report.Model}. To build it with the model, add it to a Visual Studio project from the AOT. {notice}".TrimEnd();
     }
 
     /// <summary>The engine beside the app or in the source tree (<see cref="EngineLocator"/>).</summary>
