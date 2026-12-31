@@ -85,6 +85,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         if (e.PropertyName == nameof(ExplorerViewModel.MetadataFolder))
             Design.PackagesFolder = Explorer.MetadataFolder;
+        else if (e.PropertyName == nameof(ExplorerViewModel.IsUnified))
+            Design.HasReportServer = !Explorer.IsUnified;
         else if (e.PropertyName == nameof(ExplorerViewModel.SelectedReport) && Explorer.SelectedReport != Design.Report)
         {
             // A search that hides the report shown leaves it shown while it has edits not saved.

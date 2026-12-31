@@ -1,6 +1,8 @@
+using D365KnowledgeBase.Devbox;
 using Microsoft.Dynamics.Framework.Tools.Configuration;           // DevelopmentConfiguration
 using Microsoft.Dynamics.Framework.Tools.Core;                    // AxServiceProvider, ConfigurationStatus
 using Microsoft.Dynamics.Framework.Tools.Core.Configuration;      // IDevelopmentConfigurationService, IReloadConfigurationService
+using Microsoft.Dynamics.Framework.Tools.Core.Services;           // ICrossReferenceProviderService
 using Microsoft.Win32;
 
 using System;
@@ -21,19 +23,19 @@ namespace D365SSRSTool.Engine.Metadata
     /// The configuration is Visual Studio's current one, read from the file the registry names, <b>without</b>
     /// <c>ConfigurationHelper.CurrentConfiguration</c>: that getter may write the file back.
     /// </para>
+    /// <para>
+    /// On a unified developer environment that file does not exist, or is another environment's: the configuration is
+    /// made for the packages folder the engine was given, the merged one of the two metadata folders.
+    /// </para>
     /// </summary>
     internal sealed class HeadlessDesignServices : IDevelopmentConfigurationService, IReloadConfigurationService
     {
         private const string ConfigurationsKey = @"Software\Microsoft\Dynamics\AX7\Development\Configurations";
 
-        private HeadlessDesignServices(DevelopmentConfiguration configuration, string configurationFile)
+        private HeadlessDesignServices(DevelopmentConfiguration configuration)
         {
             CurrentConfiguration = configuration;
-            ConfigurationFile = configurationFile;
         }
-
-        /// <summary>The file the configuration was read from.</summary>
-        public string ConfigurationFile { get; }
 
         public IDevelopmentConfiguration CurrentConfiguration { get; }
 
@@ -51,7 +53,8 @@ namespace D365SSRSTool.Engine.Metadata
         /// <see cref="MetaModelUtils.Init"/> sets up outside Visual Studio. Does nothing inside Visual Studio, where the
         /// real services exist.
         /// </summary>
-        public static bool Install(out string error)
+        /// <param name="packagesFolder">The packages folder of the engine; a merged one is a unified environment's.</param>
+        public static bool Install(string packagesFolder, out string error)
         {
             error = null;
             if (AxServiceProvider.GetService<IDevelopmentConfigurationService>() != null) return true;
@@ -63,23 +66,44 @@ namespace D365SSRSTool.Engine.Metadata
                 return false;
             }
 
-            string file = CurrentConfigurationFile();
-            if (file == null)
+            bool unified = MergedPackagesFolder.IsMerged(packagesFolder);
+            DevelopmentConfiguration configuration = unified ? UnifiedConfiguration(packagesFolder) : VisualStudioConfiguration();
+            if (configuration == null)
             {
                 error = "No Visual Studio F&O configuration: HKCU\\" + ConfigurationsKey + " names no existing file.";
                 return false;
             }
 
-            DevelopmentConfiguration configuration;
-            using (FileStream stream = File.OpenRead(file))
-            {
-                configuration = (DevelopmentConfiguration)new DataContractSerializer(typeof(DevelopmentConfiguration)).ReadObject(stream);
-            }
-
-            var services = new HeadlessDesignServices(configuration, file);
+            var services = new HeadlessDesignServices(configuration);
             container.AddService(typeof(IDevelopmentConfigurationService), services);
             container.AddService(typeof(IReloadConfigurationService), services);
+            if (unified) container.AddService(typeof(ICrossReferenceProviderService), new NoCrossReferences.Service());
             return true;
+        }
+
+        /// <summary>One packages folder with everything in it, as on a devbox, and no D365 behind it.</summary>
+        private static DevelopmentConfiguration UnifiedConfiguration(string packagesFolder)
+        {
+            return new DevelopmentConfiguration
+            {
+                ModelStoreFolder = packagesFolder,
+                CompiledILFolder = packagesFolder,
+                FrameworkDirectory = packagesFolder,
+                DebugSourceFolder = packagesFolder,
+                UseAdditionalMetadataPaths = false,
+                RuntimeHostType = RuntimeHostType.CloudRuntime,
+            };
+        }
+
+        /// <summary>The configuration Visual Studio uses, null when there is none.</summary>
+        private static DevelopmentConfiguration VisualStudioConfiguration()
+        {
+            string file = CurrentConfigurationFile();
+            if (file == null) return null;
+            using (FileStream stream = File.OpenRead(file))
+            {
+                return (DevelopmentConfiguration)new DataContractSerializer(typeof(DevelopmentConfiguration)).ReadObject(stream);
+            }
         }
 
         /// <summary>The file of the configuration Visual Studio uses (<c>CurrentConfig</c> names it), null when none.</summary>

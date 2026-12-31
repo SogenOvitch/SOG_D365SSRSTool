@@ -27,7 +27,7 @@ namespace D365SSRSTool.Engine.Metadata
                 if (_initialized) return;
 
                 string error;
-                if (!HeadlessDesignServices.Install(out error)) throw new InvalidOperationException(error);
+                if (!HeadlessDesignServices.Install(MetaModelUtils.PackagesFolder, out error)) throw new InvalidOperationException(error);
                 try
                 {
                     new ReportService().Initialize(serviceProvider);

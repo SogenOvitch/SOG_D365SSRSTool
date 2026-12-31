@@ -1,3 +1,4 @@
+using Microsoft.Dynamics.AX.Metadata.Core.MetaModel;            // DataSourceType
 using Microsoft.Dynamics.AX.Metadata.MetaModel;                 // AxReport
 using Microsoft.Dynamics.Framework.Tools.Integration;
 using Microsoft.Dynamics.Framework.Tools.MetaModel;             // MetaModelUtility, ModelArtifactConverter
@@ -35,6 +36,15 @@ namespace D365SSRSTool.Engine.Metadata
             {
                 string unknown = dataSetNames.FirstOrDefault(n => !axReport.DataSets.Any(d => string.Equals(d.Name, n, StringComparison.OrdinalIgnoreCase)));
                 if (unknown != null) throw new ArgumentException($"{axReport.Name} has no dataset {unknown}.", nameof(dataSetNames));
+            }
+
+            if (MetaModelUtils.IsUnified)
+            {
+                // Asked before Microsoft's code tries: it would look for the D365 of a devbox.
+                List<string> queries = axReport.DataSets.Where(d => d.DataSourceType == DataSourceType.Query && (all || dataSetNames.Contains(d.Name, StringComparer.OrdinalIgnoreCase)))
+                                                        .Select(d => d.Name).ToList();
+                if (queries.Count > 0)
+                    throw new InvalidOperationException($"The fields of a query dataset ({string.Join(", ", queries)}) are read through D365 on this machine, which a unified developer environment does not have.");
             }
 
             // Makes sure ReportDataSet.SchemaBuilder is registered: the F&O package did it inside Visual Studio,

@@ -261,6 +261,7 @@
                                    Visibility="{Binding SaveBlocker, Converter={StaticResource NotNullToVisible}}" ToolTip="{Binding SaveBlocker}" />
                         <!-- Deploy: the report as saved (edits saved first) to the local report server, as Visual Studio's build. -->
                         <Button Content="Deploy..." Click="Deploy_Click" IsEnabled="{Binding CanDeploy}" Margin="0,0,6,0"
+                                Visibility="{Binding HasReportServer, Converter={StaticResource BoolToVisible}}"
                                 ToolTip="Deploy the report to the local report server, as Visual Studio's build does: every design, generated from the report as saved (edits are saved first). Asks before it replaces anything." />
                         <Border Width="10" />
                         <CheckBox IsChecked="{Binding ShowLabelText}" Content="Label text" VerticalAlignment="Center" Margin="0,0,6,0"

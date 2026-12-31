@@ -115,7 +115,7 @@ later shows what it brings before anything is written.
 - **Careful saves**: only the design you edited is written, checked against the report schema first, and read back after.
 - **Deploy** to the report server of the machine.
 - **Unified developer environment** (UDE, preview of the support): your models and Microsoft's packages read from their two
-  folders, for designing and previewing reports.
+  folders, for creating, designing and previewing reports.
 
 ## Requirements
 
@@ -124,10 +124,11 @@ later shows what it brings before anything is written.
 | Browse and edit report designs | Windows and access to a packages folder (`PackagesLocalDirectory`) |
 | Preview, save, create a report, change datasets, deploy | A one-box development environment (devbox) with Visual Studio 2022 or later and its Finance & Operations development tools |
 | Deploy | The *SQL Server Reporting Services* service running on that machine, and usually the tool started as administrator |
-| Browse, edit and preview on a unified developer environment | Visual Studio 2022 with its Finance & Operations development tools, and the metadata downloaded. See [Unified developer environment](#unified-developer-environment) |
+| Preview, save, create a report, change datasets on a unified developer environment | Visual Studio 2022 with its Finance & Operations development tools, and the metadata downloaded. See [Unified developer environment](#unified-developer-environment) |
 | Build the tool | The devbox above, plus the [.NET 10 SDK](https://dotnet.microsoft.com/download) and the .NET Framework 4.8 developer pack (part of Visual Studio's *.NET desktop development* workload) |
 
-The published tool brings its own .NET runtime: nothing else to install to run it.
+The published tool brings its own .NET runtime and its own report rendering engine (Microsoft's ReportViewer): there is no
+Reporting Services to install for the preview.
 
 ## Installation
 
@@ -232,9 +233,9 @@ On a UDE, D365 runs in the cloud and the metadata is in two folders of your mach
 them; to come back to the configuration, empty the field and press Enter.
 
 - The support has been tested with the two folders on a devbox, not yet on a real UDE.
-- There is no report server on the machine: do not use **Deploy...**, deploy your model from Visual Studio.
-- **New report**, and changing datasets or parameters, may be refused: they still read a devbox's Visual Studio configuration.
-- Fields of a query dataset cannot be read: they need D365 on the machine.
+- There is no report server on the machine, so **Deploy...** is hidden: deploy your model from Visual Studio.
+- A query dataset cannot be added or restored: its fields are read through a D365 running on the machine. Data provider classes
+  and enums work.
 - The two folders are shown to the tool as one, made of links, in `%LOCALAPPDATA%\D365SSRSTool\links`. To delete it, use
   `cmd /c rmdir /s /q "%LOCALAPPDATA%\D365SSRSTool\links"`, which removes the links and leaves the packages alone.
 
@@ -482,8 +483,8 @@ lists them. `probe-deploy` is the only one that changes the report server.
 
 ## Limitations
 
-- **Cloud-hosted or local one-box environments only.** The unified developer experience, where standard metadata and your
-  own code are in two folders, is not supported.
+- **Unified developer environments are new here**, and some things need a devbox: see
+  [Unified developer environment](#unified-developer-environment).
 - **Deploy targets the local report server.** For other environments, use a deployable package.
 - **Precision designs only.** Auto designs are not shown.
 - **No map item**: a report that has one keeps it, but the tool does not create one.
@@ -507,6 +508,7 @@ lists them. `probe-deploy` is the only one that changes the report server.
 | The preview does not know a change made in Visual Studio (a new field type, a label) | **Restart engine**: it reads the metadata again |
 | A data provider class is not in the list of a new dataset | It was never compiled, for example because it was just pulled from source control. Build its model in Visual Studio, then **Restart engine** |
 | *It does not answer* when adding or restoring a query dataset | D365 is not running on the machine: start its site (AOSService) in IIS, then try again |
+| Adding or restoring a query dataset takes minutes | D365 has just started and answers its first request slowly: wait, the next ones take seconds |
 | *model not customizable* beside Save | It is a Microsoft model: duplicate the report into your own model |
 | Deploy fails | Start the *SQL Server Reporting Services* service, and start the tool as administrator |
 | `SOG_ReportDataCapture` is not found in D365 | Run `iisreset` after installing the model |

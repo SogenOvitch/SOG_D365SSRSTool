@@ -21,8 +21,13 @@ public sealed partial class DesignViewModel
     [NotifyPropertyChangedFor(nameof(CanDeploy))]
     public partial bool IsDeploying { get; private set; }
 
-    /// <summary>A report is shown, and no save or deployment is running.</summary>
-    public bool CanDeploy => Report is not null && !IsDeploying && !IsSaving;
+    /// <summary>The machine can have a report server: false on a unified developer environment, where Deploy is hidden.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDeploy))]
+    public partial bool HasReportServer { get; set; } = true;
+
+    /// <summary>A report is shown, there is a server to send it to, and no save or deployment is running.</summary>
+    public bool CanDeploy => HasReportServer && Report is not null && !IsDeploying && !IsSaving;
 
     partial void OnReportChanged(ReportEntry? value)
     {

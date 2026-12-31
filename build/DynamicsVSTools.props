@@ -20,6 +20,7 @@
        others are the AOS's build, not the one Visual Studio runs. -->
   <ItemGroup>
     <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Framework.Xlnt.XppCore" />
+    <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Framework.Xlnt.XReference.XReferenceProviders" />
     <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Metadata" />
     <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Metadata.Core" />
     <DynamicsVSToolsReference Include="Microsoft.Dynamics.AX.Metadata.Extensions" />

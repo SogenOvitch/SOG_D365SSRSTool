@@ -177,6 +177,29 @@ public sealed class UnifiedEnvironmentTests : IDisposable
     }
 
     [Fact]
+    public async Task Deploy_is_offered_on_a_box_and_not_on_a_unified_environment()
+    {
+        using var main = new MainViewModel(Explorer(box: true, unified: true));
+        await main.Explorer.LoadAsync();
+        main.Explorer.SelectedReport = main.Explorer.Reports[0];
+        await main.OpenTask;
+        Assert.True(main.Design.CanDeploy);
+
+        main.Explorer.Source = MetadataSource.Unified;
+        await main.Explorer.LoadAsync();
+        main.Explorer.SelectedReport = main.Explorer.Reports[0];
+        await main.OpenTask;
+        Assert.False(main.Design.HasReportServer);
+        Assert.False(main.Design.CanDeploy);
+
+        main.Explorer.Source = MetadataSource.Automatic;
+        await main.Explorer.LoadAsync();
+        main.Explorer.SelectedReport = main.Explorer.Reports[0];
+        await main.OpenTask;
+        Assert.True(main.Design.CanDeploy);
+    }
+
+    [Fact]
     public void Writing_through_the_links_writes_the_developers_file()
     {
         string merged = new MetadataLocator { LinksFolder = Links }.Merge([_own.Root, _microsoft.Root]);
